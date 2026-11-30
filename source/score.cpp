@@ -453,60 +453,60 @@ int start_branch(int knd,double x,double y, int z){	//分岐
 	int branch;
 	switch(knd){
 	case 0:	//連打
-		if(y<=CurrentTotalRollCount)branch=COMMAND_M;
-		else if(x<=CurrentTotalRollCount)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentTotalRollCount)branch=COMMAND_M;
 		else if(z==1&&x>CurrentTotalRollCount)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentTotalRollCount)branch=COMMAND_M;
+		else if(x<=CurrentTotalRollCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 1:	//精度
-		if(y<=CurrentPrecision)branch=COMMAND_M;
-		else if(x<=CurrentPrecision)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentPrecision)branch=COMMAND_M;
 		else if(z==1&&x>CurrentPrecision)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentPrecision)branch=COMMAND_M;
+		else if(x<=CurrentPrecision)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 2:	//スコア
-		if(y<=CurrentScore)branch=COMMAND_M;
-		else if(x<=CurrentScore)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentScore)branch=COMMAND_M;
 		else if(z==1&&x>CurrentScore)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentScore)branch=COMMAND_M;
+		else if(x<=CurrentScore)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 3:	//大音符
-		if(y<=CurrentDaiNotes*0.5)branch=COMMAND_M;
-		else if(x<=CurrentDaiNotes*0.5)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentDaiNotes*0.5)branch=COMMAND_M;
 		else if(z==1&&x>CurrentDaiNotes*0.5)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentDaiNotes*0.5)branch=COMMAND_M;
+		else if(x<=CurrentDaiNotes*0.5)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 5: //良の数
-		if(y<=CurrentPerfectCount)branch=COMMAND_M;
-		else if(x<=CurrentPerfectCount)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentPerfectCount)branch=COMMAND_M;
 		else if(z==1&&x>CurrentPerfectCount)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentPerfectCount)branch=COMMAND_M;
+		else if(x<=CurrentPerfectCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 6: //可の数
-		if(y<=CurrentNiceCount)branch=COMMAND_M;
-		else if(x<=CurrentNiceCount)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentNiceCount)branch=COMMAND_M;
 		else if(z==1&&x>CurrentNiceCount)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentNiceCount)branch=COMMAND_M;
+		else if(x<=CurrentNiceCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	case 7: //不可の数
-		if(y<=CurrentBadCount)branch=COMMAND_M;
-		else if(x<=CurrentBadCount)branch=COMMAND_E;
-		else branch=COMMAND_N;
 		if(z==1&&y>CurrentBadCount)branch=COMMAND_M;
 		else if(z==1&&x>CurrentBadCount)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
+		else if(y<=CurrentBadCount)branch=COMMAND_M;
+		else if(x<=CurrentBadCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
 		break;
 	default:
 		branch=COMMAND_N;
