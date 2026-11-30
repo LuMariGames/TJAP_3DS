@@ -29,7 +29,7 @@ typedef struct {
 }BALLOON_T;
 
 typedef struct {
-	int knd,course;
+	int knd,course,z;
 	float x,y;
 	bool next,wait;
 
