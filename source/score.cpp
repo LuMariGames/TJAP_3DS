@@ -120,7 +120,7 @@ void update_score(int knd){
 		++TotalPerfectCount;
 		++CurrentPerfectCount;
 		Gauge.score+=Gauge.perfect;
-		++CurrentDaiNotes;
+		CurrentDaiNotes+=2;
 		break;
 
 	case NICE:
@@ -263,9 +263,9 @@ void update_score(int knd){
 		}
 	}
 	ScoreDiff=TotalScore-PreScore;
-	if((TotalPerfectCount+TotalNiceCount+TotalBadCount)!= 0)Precision=(double)TotalPerfectCount /(TotalPerfectCount+TotalNiceCount+TotalBadCount)* 100.0;
+	if((TotalPerfectCount+TotalNiceCount+TotalBadCount)!= 0)Precision=(double)TotalPerfectCount+(TotalNiceCount*0.5) /(TotalPerfectCount+TotalNiceCount+TotalBadCount)* 100.0;
 	else Precision=0;
-	if((CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)!= 0)CurrentPrecision=(double)CurrentPerfectCount /(CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)* 100.0;
+	if((CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)!= 0)CurrentPrecision=(double)CurrentPerfectCount+(TotalNiceCount*0.5) /(CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)* 100.0;
 	else CurrentPrecision=0;
 }
 
@@ -468,13 +468,28 @@ int start_branch(int knd,double x,double y){	//分岐
 		else branch=COMMAND_N;
 		break;
 	case 3:	//大音符
-		if(y<=CurrentDaiNotes)branch=COMMAND_M;
-		else if(x<=CurrentDaiNotes)branch=COMMAND_E;
+		if(y<=CurrentDaiNotes*0.5)branch=COMMAND_M;
+		else if(x<=CurrentDaiNotes*0.5)branch=COMMAND_E;
 		else branch=COMMAND_N;
 		break;
 	case 4:	//コンボ数
 		if(y<=CurrentCombo)branch=COMMAND_M;
 		else if(x<=CurrentCombo)branch=COMMAND_E;
+		else branch=COMMAND_N;
+		break;
+	case 5: //良の数
+		if(y<=CurrentPerfectCount)branch=COMMAND_M;
+		else if(x<=CurrentPerfectCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
+		break;
+	case 6: //可の数
+		if(y<=CurrentNiceCount)branch=COMMAND_M;
+		else if(x<=CurrentNiceCount)branch=COMMAND_E;
+		else branch=COMMAND_N;
+		break;
+	case 7: //不可の数
+		if(y<=CurrentBadCount)branch=COMMAND_M;
+		else if(x<=CurrentBadCount)branch=COMMAND_E;
 		else branch=COMMAND_N;
 		break;
 	default:
@@ -493,6 +508,7 @@ void init_branch_section(){	//#SECTION
 	CurrentScore=0;
 	CurrentPrecision=0;
 	CurrentDaiNotes=0;
+	CurrentCombo=0;
 }
 
 void send_gogotime(bool arg){
