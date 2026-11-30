@@ -1325,10 +1325,12 @@ void get_command_value(char* buf,COMMAND_T *Command){
 			default: break;
 			}
 			int i=1;
-			while((tp=strtok(NULL,","))){
+			while((tp=strtok(NULL,","))&&i!=3){
 				Command->val[i]=strtod(tp,NULL);
 				++i;
 			}
+			if(value[tp]=='l')Command->val[3]=1;
+			else Command->val[3]=0;
 		}
 		else if(strcmp(command,"BRANCHEND")==0)Command->knd=COMMAND_BRANCHEND;
 		else if(strcmp(command,"N")==0)Command->knd=COMMAND_N;
