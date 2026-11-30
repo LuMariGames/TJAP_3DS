@@ -1327,7 +1327,7 @@ void get_command_value(char* buf,COMMAND_T *Command){
 			int i=1;
 			char* nextPtr;
 			while(i!=3&&(tp=strtok(NULL,","))){
-				Command->val[i]=strtod(tp,nextPtr);
+				Command->val[i]=strtod(tp,&nextPtr);
 				++i;
 			}
 			if(nextPtr[1]=='l')Command->val[3]=1;
