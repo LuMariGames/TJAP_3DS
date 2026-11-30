@@ -1316,6 +1316,12 @@ void get_command_value(char* buf,COMMAND_T *Command){
 			case 's':Command->val[0]=2;break;	//スコア
 			case 'd':Command->val[0]=3;break;	//大音符
 			case 'c':Command->val[0]=4;break;	//コンボ数
+			case 'j':
+				if(value[2]=='p')Command->val[0]=5; //良の数
+				else if(value[2]=='g')Command->val[0]=6; //可の数
+				else if(value[2]=='b')Command->val[0]=7; //不可の数
+				else Command->val[0]=0;
+				break;
 			default: break;
 			}
 			int i=1;
