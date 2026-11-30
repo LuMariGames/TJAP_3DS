@@ -450,7 +450,7 @@ void draw_lane(C2D_Sprite (&sprites)[SPRITES_NUMER],int kcnt,int dcnt){
 
 int start_branch(int knd,double x,double y, int z){	//分岐
 
-	int branch,CurrentCombo=CurrentPerfectCount+CurrentNiceCount;
+	int branch;
 	switch(knd){
 	case 0:	//連打
 		if(y<=CurrentTotalRollCount)branch=COMMAND_M;
@@ -482,14 +482,6 @@ int start_branch(int knd,double x,double y, int z){	//分岐
 		else branch=COMMAND_N;
 		if(z==1&&y>CurrentDaiNotes*0.5)branch=COMMAND_M;
 		else if(z==1&&x>CurrentDaiNotes*0.5)branch=COMMAND_E;
-		else if(z==1)branch=COMMAND_N;
-		break;
-	case 4:	//コンボ数
-		if(y<=CurrentCombo)branch=COMMAND_M;
-		else if(x<=CurrentCombo)branch=COMMAND_E;
-		else branch=COMMAND_N;
-		if(z==1&&y>CurrentCombo)branch=COMMAND_M;
-		else if(z==1&&x>CurrentCombo)branch=COMMAND_E;
 		else if(z==1)branch=COMMAND_N;
 		break;
 	case 5: //良の数
@@ -532,7 +524,6 @@ void init_branch_section(){	//#SECTION
 	CurrentScore=0;
 	CurrentPrecision=0;
 	CurrentDaiNotes=0;
-	CurrentCombo=0;
 }
 
 void send_gogotime(bool arg){
