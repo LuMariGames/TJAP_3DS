@@ -1329,7 +1329,7 @@ void get_command_value(char* buf,COMMAND_T *Command){
 				Command->val[i]=strtod(tp,NULL);
 				++i;
 			}
-			if(value[tp]=='l')Command->val[3]=1;
+			if(tp=='l')Command->val[3]=1;
 			else Command->val[3]=0;
 		}
 		else if(strcmp(command,"BRANCHEND")==0)Command->knd=COMMAND_BRANCHEND;
