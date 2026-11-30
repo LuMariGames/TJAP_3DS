@@ -265,7 +265,7 @@ void update_score(int knd){
 	ScoreDiff=TotalScore-PreScore;
 	if((TotalPerfectCount+TotalNiceCount+TotalBadCount)!=0)Precision=(double)(TotalPerfectCount+(TotalNiceCount*0.5))/(TotalPerfectCount+TotalNiceCount+TotalBadCount)*100.0;
 	else Precision=0;
-	if((CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)!=0)CurrentPrecision=(double)(CurrentPerfectCount+(TotalNiceCount*0.5))/(CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)*100.0;
+	if((CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)!=0)CurrentPrecision=(double)(CurrentPerfectCount+(CurrentNiceCount*0.5))/(CurrentPerfectCount+CurrentNiceCount+CurrentBadCount)*100.0;
 	else CurrentPrecision=0;
 }
 
