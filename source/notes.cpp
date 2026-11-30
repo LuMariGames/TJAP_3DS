@@ -107,6 +107,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 							Branch.knd=Command.val[0];
 							Branch.x=Command.val[1];
 							Branch.y=Command.val[2];
+							Branch.z=Command.val[3];
 							Branch.wait=true;
 						}
 						break;
@@ -394,7 +395,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 				}
 				case COMMAND_BRANCHSTART: {
 					if(isLevelHold==false&&(Branch.knd!=0||JudgeRollState==-1)){	//連打分岐の時は連打が無くなってから分岐
-						Branch.course=start_branch(Branch.knd,Branch.x,Branch.y);
+						Branch.course=start_branch(Branch.knd,Branch.x,Branch.y,Branch.z);
 						Branch.next=true;
 						Branch.wait=false;
 					}
