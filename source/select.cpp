@@ -23,7 +23,7 @@ int ClosedSongNumber=0;	//閉じたジャンル内の曲数
 int GenreCount=0,SongCount=0,cursor=0,course_cursor=0,course_count=0,SelectedId=0,SelectedGenreId=0,course=COURSE_ONI,loadend=0;
 bool isSelectCourse=false,isCursorGenre=false,isGameStart=false;
 
-static void sort_genre_dfs(int id, int count, std::vector<int> children[], bool visited[], std::vector<int>& sorted) {
+static void sort_genre_dfs(int id, int count, const std::vector<std::vector<int> >& children, bool visited[], std::vector<int>& sorted) {
 	if (id < 0 || id >= count || visited[id]) return;
 	visited[id] = true;
 	sorted.push_back(id);
@@ -35,7 +35,7 @@ static void sort_genre_dfs(int id, int count, std::vector<int> children[], bool 
 void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲も新しいジャンル順に並べ替える
 
 	// 元の配列番号を維持したまま親子関係をたどる。
-	std::vector<int> children[GENRE_MAX];
+	std::vector<std::vector<int> > children(GenreCount);
 	std::vector<int> sorted;
 	bool visited[GENRE_MAX] = {};
 	int old_to_new[GENRE_MAX];
@@ -64,7 +64,7 @@ void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲�
 
 	for (int i = 0; i < GenreCount; ++i) old_to_new[sorted[i]] = i;
 
-	GENRE_T reordered[GENRE_MAX];
+	std::vector<GENRE_T> reordered(GenreCount);
 	for (int i = 0; i < GenreCount; ++i) reordered[i] = Genre[sorted[i]];
 	for (int i = 0; i < GenreCount; ++i) {
 		int old_parent = reordered[i].parent_genre;
