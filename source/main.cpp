@@ -764,7 +764,6 @@ int main(){
 				scene_state = SCENE_SELECTSONG;
 			}*/
 			else {
-				get_SelectedId(&SelectedSong,&course);
 				rerandom:
 				char abs_path[521];
 				bool jirodan=true;
@@ -1137,6 +1136,7 @@ int main(){
 						set_option(&befOption);
 						fclose(fp_read);
 					}
+					if(course==COURSE_ENDLESSDAN)get_SelectedId(&SelectedSong,&course);
 					break;
 				case 2:
 					isPlayMain = true;
@@ -1253,11 +1253,15 @@ int main(){
 					stopPlayback();
 					scene_state = SCENE_MAINLOAD;
 					BeforeCombo=-1; init_score();
+					if(course==COURSE_ENDLESSDAN)get_SelectedId(&SelectedSong,&course);
 					break;
 				}
 			}
 			if ((get_notes_finish()&&!ndspChnIsPlaying(CHANNEL))||(courselife==0&&course==COURSE_TOWER)){
-				if(TJA_Header.course==COURSE_ENDLESSDAN&&0>=dcd)scene_state = SCENE_MAINLOAD;
+				if(TJA_Header.course==COURSE_ENDLESSDAN&&0>=dcd){
+					get_SelectedId(&SelectedSong,&course);
+					scene_state = SCENE_MAINLOAD;
+				}
 				else scene_state = SCENE_RESULT;
 				get_tja_header(&TJA_Header);
 				TJA_Header.title=SelectedSong.title;
