@@ -48,8 +48,6 @@ void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲�
 	}
 
 	// DFSで親ジャンルの直後に子孫ジャンルを配置する。
-	void (*unused)(void) = nullptr;
-	(void)unused;
 	// まず親を持たないジャンルから開始する。
 	for (int i = 0; i < GenreCount; ++i) {
 		int parent = Genre[i].parent_genre;
