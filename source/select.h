@@ -10,8 +10,8 @@ typedef struct {
 
 typedef struct {
 
-	int genre_color,font_color;
-	char name[256], path[256];
+	int genre_color,font_color,parent_genre=-1;
+	char name[256],path[256];
 	bool isOpened;
 } GENRE_T;
 

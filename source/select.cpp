@@ -53,6 +53,9 @@ void load_file_main(void *arg) {
 
 void load_genre_file(int id) {
 
+	for(int i=0;i<GenreCount;++i) {
+		if(strstr(Genre[id].path,Genre[i].path)!=NULL)Genre[id].parent_genre=i;
+	}
 	json_t* json;
 	json_error_t error_json;
 	char tmp[256];
@@ -186,7 +189,7 @@ void disp_file_list() {
 		}
 		isGenre=false;
 
-		if (!isSearch && List[i].genre!=GENRE_MAX+1 && (i==0 || List[i].genre!=List[i-1].genre)) {	//ジャンルの最初の曲
+		if (!isSearch&&List[i].genre!=GENRE_MAX+1&&(i==0||List[i].genre!=List[i-1].genre)&&(Genre[List[i].genre].parent_genre==-1||Genre[Genre[List[i].genre].parent_genre].isOpened)) {	//ジャンルの最初の曲
 
 			++g;
 			isGenre=true;
