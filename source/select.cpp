@@ -187,7 +187,7 @@ void set_genres() {
 
 	for(int i=0;i<GenreCount;++i) {
 		for(int j=0;j<GenreCount;++j) {
-			if(strstr(Genre[j].path,Genre[i].path)!=NULL)Genre[j].parent_genre=i;
+			if(i!=j&&strstr(Genre[j].path,Genre[i].path)!=NULL)Genre[j].parent_genre=i;
 		}
 	}
 	for(int i=0;i<GenreCount;++i) {
