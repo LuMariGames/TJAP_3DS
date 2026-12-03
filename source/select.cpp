@@ -191,7 +191,7 @@ void set_genres() {
 		}
 	}
 	for(int i=0;i<GenreCount;++i) {
-		for(int j=SongNumber;j<SongCount;++j) {
+		for(int j=0;j<SongCount;++j) {
 			if(strstr(List[j].path,Genre[i].path)!=NULL)List[j].genre=i;
 		}
 	}
