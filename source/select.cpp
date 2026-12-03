@@ -23,9 +23,61 @@ int ClosedSongNumber=0;	//閉じたジャンル内の曲数
 int GenreCount=0,SongCount=0,cursor=0,course_cursor=0,course_count=0,SelectedId=0,SelectedGenreId=0,course=COURSE_ONI,loadend=0;
 bool isSelectCourse=false,isCursorGenre=false,isGameStart=false;
 
-void sort_list() {	//曲をジャンル順にソート
+static void sort_genre_dfs(int id, int count, const std::vector<std::vector<int> >& children, bool visited[], std::vector<int>& sorted) {
+	if (id < 0 || id >= count || visited[id]) return;
+	visited[id] = true;
+	sorted.push_back(id);
+	for (size_t i = 0; i < children[id].size(); ++i) {
+		sort_genre_dfs(children[id][i], count, children, visited, sorted);
+	}
+}
 
-	std::sort(List.begin(), List.end(), [](const LIST_T& a, const LIST_T& b) {return a.genre < b.genre;});
+void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲も新しいジャンル順に並べ替える
+
+	// 元の配列番号を維持したまま親子関係をたどる。
+	std::vector<std::vector<int> > children(GenreCount);
+	std::vector<int> sorted;
+	bool visited[GENRE_MAX] = {};
+	int old_to_new[GENRE_MAX];
+
+	for (int i = 0; i < GenreCount; ++i) {
+		int parent = Genre[i].parent_genre;
+		if (parent >= 0 && parent < GenreCount && parent != i) {
+			children[parent].push_back(i);
+		}
+	}
+
+	// DFSで親ジャンルの直後に子孫ジャンルを配置する。
+	// まず親を持たないジャンルから開始する。
+	for (int i = 0; i < GenreCount; ++i) {
+		int parent = Genre[i].parent_genre;
+		if (parent < 0 || parent >= GenreCount || parent == i) {
+			sort_genre_dfs(i, GenreCount, children, visited, sorted);
+		}
+	}
+	// 循環参照などで親をたどれなかったジャンルも欠落させない。
+	for (int i = 0; i < GenreCount; ++i) {
+		sort_genre_dfs(i, GenreCount, children, visited, sorted);
+	}
+
+	for (int i = 0; i < GenreCount; ++i) old_to_new[sorted[i]] = i;
+
+	std::vector<GENRE_T> reordered(GenreCount);
+	for (int i = 0; i < GenreCount; ++i) reordered[i] = Genre[sorted[i]];
+	for (int i = 0; i < GenreCount; ++i) {
+		int old_parent = reordered[i].parent_genre;
+		reordered[i].parent_genre =
+			(old_parent >= 0 && old_parent < GenreCount && old_parent != sorted[i])
+			? old_to_new[old_parent] : -1;
+	}
+	for (int i = 0; i < GenreCount; ++i) Genre[i] = reordered[i];
+
+	// ジャンル番号を付け替えた後、同じジャンル内の曲順は維持して安定ソートする。
+	std::stable_sort(List.begin(), List.end(), [](const LIST_T& a, const LIST_T& b) {
+		int ag = (a.genre >= 0 && a.genre < GenreCount) ? a.genre : INT_MAX;
+		int bg = (b.genre >= 0 && b.genre < GenreCount) ? b.genre : INT_MAX;
+		return ag < bg;
+	});
 }
 
 void load_file_main(void *arg) {
@@ -45,9 +97,10 @@ void load_file_main(void *arg) {
 	GenreNumber=GenreCount;
 	if (SongNumber==0) {
 		load_file_list(NOTDEF_DIR);
-		SongNumber=SongCount;
-		GenreNumber=GenreCount;
 	}
+	SongNumber=SongCount;
+	GenreNumber=GenreCount;
+	sort_list();
 	loadend=3;
 }
 
