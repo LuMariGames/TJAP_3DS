@@ -53,9 +53,6 @@ void load_file_main(void *arg) {
 
 void load_genre_file(int id) {
 
-	for(int i=0;i<GenreCount;++i) {
-		if(strstr(Genre[id].path,Genre[i].path)!=NULL)Genre[id].parent_genre=i;
-	}
 	json_t* json;
 	json_error_t error_json;
 	char tmp[256];
@@ -135,9 +132,14 @@ inline void load_file_list(const char* path) {
 
 void set_genres() {
 
-	for (int i=0;i<GenreCount;++i) {
-		for (int j=SongNumber;j<SongCount;++j) {
-			if (strstr(List[j].path,Genre[i].path)!=NULL) List[j].genre=i;
+	for(int i=0;i<GenreCount;++i) {
+		for(int j=0;j<GenreCount;++j) {
+			if(strstr(Genre[j].path,Genre[i].path)!=NULL)Genre[id].parent_genre=i;
+		}
+	}
+	for(int i=0;i<GenreCount;++i) {
+		for(int j=SongNumber;j<SongCount;++j) {
+			if(strstr(List[j].path,Genre[i].path)!=NULL)List[j].genre=i;
 		}
 	}
 }
