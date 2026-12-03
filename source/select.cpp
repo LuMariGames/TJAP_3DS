@@ -23,6 +23,15 @@ int ClosedSongNumber=0;	//閉じたジャンル内の曲数
 int GenreCount=0,SongCount=0,cursor=0,course_cursor=0,course_count=0,SelectedId=0,SelectedGenreId=0,course=COURSE_ONI,loadend=0;
 bool isSelectCourse=false,isCursorGenre=false,isGameStart=false;
 
+static void sort_genre_dfs(int id, int count, std::vector<int> children[], bool visited[], std::vector<int>& sorted) {
+	if (id < 0 || id >= count || visited[id]) return;
+	visited[id] = true;
+	sorted.push_back(id);
+	for (size_t i = 0; i < children[id].size(); ++i) {
+		sort_genre_dfs(children[id][i], count, children, visited, sorted);
+	}
+}
+
 void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲も新しいジャンル順に並べ替える
 
 	// 元の配列番号を維持したまま親子関係をたどる。
@@ -41,27 +50,16 @@ void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲�
 	// DFSで親ジャンルの直後に子孫ジャンルを配置する。
 	void (*unused)(void) = nullptr;
 	(void)unused;
-	struct GenreDfs {
-		static void visit(int id, int count, std::vector<int> children[], bool visited[], std::vector<int>& sorted) {
-			if (id < 0 || id >= count || visited[id]) return;
-			visited[id] = true;
-			sorted.push_back(id);
-			for (size_t i = 0; i < children[id].size(); ++i) {
-				visit(children[id][i], count, children, visited, sorted);
-			}
-		}
-	};
-
 	// まず親を持たないジャンルから開始する。
 	for (int i = 0; i < GenreCount; ++i) {
 		int parent = Genre[i].parent_genre;
 		if (parent < 0 || parent >= GenreCount || parent == i) {
-			GenreDfs::visit(i, GenreCount, children, visited, sorted);
+			sort_genre_dfs(i, GenreCount, children, visited, sorted);
 		}
 	}
 	// 循環参照などで親をたどれなかったジャンルも欠落させない。
 	for (int i = 0; i < GenreCount; ++i) {
-		GenreDfs::visit(i, GenreCount, children, visited, sorted);
+		sort_genre_dfs(i, GenreCount, children, visited, sorted);
 	}
 
 	for (int i = 0; i < GenreCount; ++i) old_to_new[sorted[i]] = i;
