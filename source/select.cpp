@@ -72,6 +72,15 @@ void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲�
 	}
 	for (int i = 0; i < GenreCount; ++i) Genre[i] = reordered[i];
 
+	// 楽曲側のジャンル番号も新しい配列番号に合わせる
+	for (int i = 0; i < List.size(); ++i) {
+		int old_genre = List[i].genre;
+
+		if (old_genre >= 0 && old_genre < GenreCount) {
+			List[i].genre = old_to_new[old_genre];
+		}
+	}
+	
 	// ジャンル番号を付け替えた後、同じジャンル内の曲順は維持して安定ソートする。
 	std::stable_sort(List.begin(), List.end(), [](const LIST_T& a, const LIST_T& b) {
 		int ag = (a.genre >= 0 && a.genre < GenreCount) ? a.genre : INT_MAX;
@@ -171,7 +180,6 @@ inline void load_file_list(const char* path) {
 					strlcpy(Genre[GenreCount].path,path,sizeof(Genre[0].path));
 					load_genre_file(GenreCount);
 					++GenreCount;
-					set_genres();
 					SongNumber=SongCount;
 				}
 			}
