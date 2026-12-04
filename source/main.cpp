@@ -540,6 +540,7 @@ int main(){
 		switch (scene_state){
 		case SCENE_SELECTLOAD:	//ロード画面
 
+			aptSetSleepAllowed(false);
 			snprintf(get_buffer(),BUFFER_SIZE,"TJAPlayer for 3DS v%s",VERSION);
 			draw_select_text(120,70,get_buffer());
 			draw_select_text(120,100,"Now Loading...");
