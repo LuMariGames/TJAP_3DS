@@ -173,7 +173,6 @@ void playFile(void* infoIn){
 
 	/* ここから下は従来のMP3デコード処理 */
 	struct decoder_fn decoder;
-	struct playbackInfo_t* info = (playbackInfo_t*)infoIn;
 	int16_t*	buffer[2] = {NULL};
 	ndspWaveBuf	waveBuf[2];
 	bool		lastbuf = false,isNdspInit = false,isMp3 = false;
