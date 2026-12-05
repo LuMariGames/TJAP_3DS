@@ -544,6 +544,7 @@ bool load_tja_head_simple(LIST_T *List){		//選曲用のヘッダ取得
 
 	snprintf(List->title,sizeof(List->title),"No Title");
 	snprintf(List->wave,sizeof(List->wave),"audio.ogg");
+	List->side=0;
 	for(int i=0;i<5;++i){
 		List->level[i]=0;
 		List->course[i]=false;
@@ -646,6 +647,20 @@ bool load_tja_head_simple(LIST_T *List){		//選曲用のヘッダ取得
 					else if(strcmp(temp,"Tower")==0 || strcmp(temp,"tower")==0)  course=COURSE_TOWER;
 					else if(strcmp(temp,"Dan")==0 || strcmp(temp,"dan")==0)  course=COURSE_DAN;
 					else if(strcmp(temp,"ENDLESSDAN")==0)  course=COURSE_ENDLESSDAN;
+					List->course[course]=true;
+					List->course_exist[course]=true;
+				}
+
+				continue;
+			}
+
+			if(strstr(buf,"SIDE:")==buf){
+				if(buf[5]!='\n' && buf[5]!='\r'){
+					strlcpy(temp,buf+5,strlen(buf)-6);
+					if(strlen(temp)==1)course=atoi(temp);			//数字表記
+					else if(strcmp(temp,"Normal")==0||strcmp(temp,"normal")==0||strcmp(temp,"NORMAL")==0)List->side=1;	//文字表記
+					else if(strcmp(temp,"Ex")==0||strcmp(temp,"ex")==0||strcmp(temp,"EX")==0)List->side=2;
+					else List->side=0;
 					List->course[course]=true;
 					List->course_exist[course]=true;
 				}
