@@ -657,12 +657,10 @@ bool load_tja_head_simple(LIST_T *List){		//選曲用のヘッダ取得
 			if(strstr(buf,"SIDE:")==buf){
 				if(buf[5]!='\n' && buf[5]!='\r'){
 					strlcpy(temp,buf+5,strlen(buf)-6);
-					if(strlen(temp)==1)course=atoi(temp);			//数字表記
+					if(strlen(temp)==1)List->side=atoi(temp);			//数字表記
 					else if(strcmp(temp,"Normal")==0||strcmp(temp,"normal")==0||strcmp(temp,"NORMAL")==0)List->side=1;	//文字表記
 					else if(strcmp(temp,"Ex")==0||strcmp(temp,"ex")==0||strcmp(temp,"EX")==0)List->side=2;
 					else List->side=0;
-					List->course[course]=true;
-					List->course_exist[course]=true;
 				}
 
 				continue;
