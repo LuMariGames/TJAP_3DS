@@ -73,7 +73,7 @@ void sort_list() {	//ジャンルを親子関係に従って並べ替え、曲�
 	for (int i = 0; i < GenreCount; ++i) Genre[i] = reordered[i];
 
 	// 楽曲側のジャンル番号も新しい配列番号に合わせる
-	for (int i = 0; i < List.size(); ++i) {
+	for (unsigned int i = 0; i < List.size(); ++i) {
 		int old_genre = List[i].genre;
 
 		if (old_genre >= 0 && old_genre < GenreCount) {
