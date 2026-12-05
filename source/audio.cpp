@@ -29,7 +29,7 @@ ndspWaveBuf waveBuf[SNUM];
 
 void load_sound() {
 
-	ndspInit();
+	opendspInit();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][30] = {
 		"romfs:/don.ogg",
@@ -112,7 +112,7 @@ void load_sound() {
 
 void sd_load_sound() {
 
-	ndspInit();
+	opendspInit();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][40] = {
 		"sdmc:/tjafiles/theme/don.ogg",
@@ -363,5 +363,5 @@ void exit_music() {
 	for (int i = 0; i < SNUM; ++i) {
 		linearFree(sound[i].data);
 	}
-	ndspExit();
+	opendspExit();
 }
