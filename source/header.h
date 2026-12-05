@@ -14,6 +14,8 @@
 #include <iostream>
 #include <algorithm>
 #include <tuple>
+#include <opendsp.h>
+#include <opendsp/audio.h>
 
 #define C3D_CMDBUF_SIZE 0x40000
 #define VERSION "2.4.5"
