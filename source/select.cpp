@@ -219,7 +219,7 @@ void disp_file_list() {
 	get_option(&Option);
 	int n=0,g=0,	//コース用調整、ジャンル用調整
 	SNum=0;
-	bool isGenre=false,isSearch=false,isSubT=false;
+	bool genre_drawn[GENRE_MAX]={},isSearch=false,isSubT=false;
 	course_count=0;
 	const char* firstTwo=Option.SongTitle;
 
@@ -250,30 +250,65 @@ void disp_file_list() {
 			(!isSubT && strstr(List[i].title,Option.SongTitle)==NULL))) {
 			continue;
 		}
-		isGenre=false;
+		bool can_show_song = true;
 
-		if (!isSearch&&List[i].genre!=GENRE_MAX+1&&(i==0||List[i].genre!=List[i-1].genre)&&(Genre[List[i].genre].parent_genre==-1||Genre[Genre[List[i].genre].parent_genre].isOpened)) {	//ジャンルの最初の曲
-
-			++g;
-			isGenre=true;
-		}
-
-		if ((n+g+cursor) * 20+60 >= 0 && (n+g+cursor) * 20+60 <= TOP_HEIGHT) {
-
-			if (isGenre) {
-				
-				draw_select_box(30,(n+g+cursor-1) * 20+60-3,320,20,Genre[List[i].genre].genre_color);
-				snprintf(buf_select,sizeof(buf_select),"%s",Genre[List[i].genre].name);
-				draw_select_text(30,(n+g+cursor-1) * 20+60,buf_select,Genre[List[i].genre].font_color);
-
-				if (n+g -1== (cursor * -1)) {
-
-					SelectedGenreId=List[i].genre;
-					isCursorGenre=true;
+		if (List[i].genre != GENRE_MAX+1 &&
+			List[i].genre >= 0 && List[i].genre < GenreCount) {
+		
+			// 現在のジャンルから親ジャンルをたどり、ルートから順番に処理する。
+			int chain[GENRE_MAX];
+			int chain_count = 0;
+			int current = List[i].genre;
+		
+			while (current >= 0 && current < GenreCount && chain_count < GENRE_MAX) {
+		
+				chain[chain_count++] = current;
+				current = Genre[current].parent_genre;
+			}
+		
+			for (int j=chain_count-1; j>=0; --j) {
+		
+				int genre_id = chain[j];
+				int parent = Genre[genre_id].parent_genre;
+		
+				// 親ジャンルが閉じている場合、子ジャンル以下は表示しない。
+				if (parent >= 0 && parent < GenreCount &&
+					!Genre[parent].isOpened) {
+		
+					can_show_song = false;
+					break;
+				}
+		
+				// ジャンル見出しは楽曲の有無に関係なく、一度だけ描画する。
+				if (!genre_drawn[genre_id]) {
+		
+					genre_drawn[genre_id] = true;
+					++g;
+		
+					if ((n+g+cursor) * 20+60 >= 0 && (n+g+cursor) * 20+60 <= TOP_HEIGHT) {
+		
+						draw_select_box(30,(n+g+cursor-1) * 20+60-3,320,20,Genre[genre_id].genre_color);
+						snprintf(buf_select,sizeof(buf_select),"%s",Genre[genre_id].name);
+						draw_select_text(30,(n+g+cursor-1) * 20+60,buf_select,Genre[genre_id].font_color);
+					}
+		
+					if (n+g-1 == (cursor * -1)) {
+		
+						SelectedGenreId = genre_id;
+						isCursorGenre = true;
+					}
+				}
+		
+				// 自身が閉じている場合、その中の楽曲と子ジャンルを隠す。
+				if (!Genre[genre_id].isOpened) {
+					can_show_song = false;
+					break;
 				}
 			}
-			
-			if (List[i].genre==GENRE_MAX+1 || (List[i].genre!=GENRE_MAX+1 && Genre[List[i].genre].isOpened)) {
+		}
+		
+		if ((n+g+cursor) * 20+60 >= 0 && (n+g+cursor) * 20+60 <= TOP_HEIGHT) {
+			if (List[i].genre==GENRE_MAX+1 || can_show_song) {
 
 				snprintf(buf_select,sizeof(buf_select),"%s",List[i].title);
 				int x=(List[i].genre!=GENRE_MAX+1) * 25+30;
@@ -286,7 +321,7 @@ void disp_file_list() {
 			}
 		}
 
-		if (List[i].genre!=GENRE_MAX+1 && !Genre[List[i].genre].isOpened) {
+		if (List[i].genre!=GENRE_MAX+1 && !can_show_song) {
 
 			++ClosedSongNumber;
 			continue;
