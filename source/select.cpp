@@ -171,8 +171,8 @@ inline void load_file_list(const char* path) {
 					if(!load_tja_head_simple(&item)){
 						conv_tja(item); load_tja_head_simple(&item);
 					}
-					if(!isEx&&item.side==2)item.pop_back();
-					else if(isEx&&item.side==1)item.pop_back();
+					if(!isEx&&item.side==2)List.pop_back();
+					else if(isEx&&item.side==1)List.pop_back();
 					else {loadend=1; ++SongCount;}
 				}
 				if (strstr(dp->d_name,GENRE_FILE)!=NULL) {
