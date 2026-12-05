@@ -636,13 +636,13 @@ int main(){
 			break;
 		case SCENE_SELECTSONG:	//選曲
 
+			aptSetSleepAllowed(true);
 			if (cnt == 0){
 				select_ini();
 				set_measure();
 				bgcnt = -1;
 				if (isAniBg)C3D_TexDelete(sprites[SPRITES_NUMER-1].image.tex);
 				isAniBg = false;
-				aptSetSleepAllowed(true);
 				BeforeCombo=-1; init_score();
 			}
 
