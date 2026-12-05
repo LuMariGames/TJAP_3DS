@@ -27,19 +27,9 @@ typedef struct {
 Sound sound[SNUM];
 ndspWaveBuf waveBuf[SNUM];
 
-static bool openDspAudioInitialized = false;
-
-static void initOpenDSPAudio(void) {
-	if (!openDspAudioInitialized) {
-		if (R_SUCCEEDED(opendspAudioInit(1u << 7)))
-			openDspAudioInitialized = true;
-	}
-}
-
 void load_sound() {
 
-	opendspInit();
-	initOpenDSPAudio();
+	ndspInit();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][30] = {
 		"romfs:/don.ogg",
@@ -122,8 +112,7 @@ void load_sound() {
 
 void sd_load_sound() {
 
-	opendspInit();
-	initOpenDSPAudio();
+	ndspInit();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][40] = {
 		"sdmc:/tjafiles/theme/don.ogg",
@@ -365,10 +354,6 @@ int play_sound(int id) {
 
 void exit_music() {
 
-	if (openDspAudioInitialized) {
-		opendspAudioExit();
-		openDspAudioInitialized = false;
-	}
 	ndspChnWaveBufClear(sound[0].audiochannel);
 	ndspChnWaveBufClear(sound[1].audiochannel);
 	ndspChnWaveBufClear(sound[2].audiochannel);
@@ -378,5 +363,5 @@ void exit_music() {
 	for (int i = 0; i < SNUM; ++i) {
 		linearFree(sound[i].data);
 	}
-	opendspExit();
+	ndspExit();
 }

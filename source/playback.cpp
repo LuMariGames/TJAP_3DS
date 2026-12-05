@@ -15,39 +15,7 @@ int CHANNEL = 6,Decode_CoreID = 1;
 bool stop = true;
 extern float mix[12];
 
-// OpenDSPで再生するOGGストリーム。
-// Open/Closeはメインスレッドから実行する。
-static opendspAudioStream* openDspStream = NULL;
-
-static void closeOpenDspStream(void) {
-
-	if (openDspStream == NULL)return;
-
-	Result result;
-	do {
-		result = opendspAudioClose(&openDspStream);
-		if (result == OPENDSP_AUDIO_ERR_BUSY)svcSleepThread(5000000);
-	} while (result == OPENDSP_AUDIO_ERR_BUSY);
-}
-
 bool togglePlayback(void){
-
-	if (openDspStream != NULL) {
-		opendspAudioState state = opendspAudioGetState(openDspStream);
-
-		if (state == OPENDSP_AUDIO_PAUSED) {
-			opendspAudioResume(openDspStream);
-			return true;
-		}
-
-		if (state == OPENDSP_AUDIO_PLAYING ||
-			state == OPENDSP_AUDIO_BUFFERING) {
-			opendspAudioPause(openDspStream);
-			return false;
-		}
-
-		return false;
-	}
 
 	bool paused = ndspChnIsPaused(CHANNEL);
 	ndspChnSetPaused(CHANNEL,!paused);
@@ -57,22 +25,11 @@ bool togglePlayback(void){
 void stopPlayback(void){
 
 	stop = true;
-	if (openDspStream!=NULL)opendspAudioStop(openDspStream);
 }
 
 bool isPlaying(void){
 
-	if (openDspStream != NULL) {
-		opendspAudioState state = opendspAudioGetState(openDspStream);
-
-		return state == OPENDSP_AUDIO_BUFFERING ||
-			   state == OPENDSP_AUDIO_PLAYING ||
-			   state == OPENDSP_AUDIO_PAUSED ||
-			   state == OPENDSP_AUDIO_DRAINING ||
-			   state == OPENDSP_AUDIO_STOPPING;
-	}
-
-	return ndspChnIsPlaying(CHANNEL);
+	return !stop;
 }
 
 int getFileType(const char *file){
@@ -136,43 +93,8 @@ int testtest = 0;
 
 void playFile(void* infoIn){
 
-	struct playbackInfo_t* info = (playbackInfo_t*)infoIn;
-
-	/* OpenDSPによるOGG再生 */
-	if (openDspStream != NULL) {
-		stop = false;
-
-		// 演奏開始タイミングまで待機
-		while (*info->isPlay==false&&stop==false)svcSleepThread(100000);
-
-		if (stop == false) {
-			opendspAudioPlay(openDspStream);
-
-			while (stop == false) {
-				opendspAudioState state =opendspAudioGetState(openDspStream);
-
-				if (state == OPENDSP_AUDIO_FINISHED ||
-					state == OPENDSP_AUDIO_STOPPED || state == OPENDSP_AUDIO_ERROR)
-					break;
-
-				if (!aptIsActive() && !get_isPause()) set_isPause();
-
-				if (aptShouldClose()) {
-					opendspAudioPause(openDspStream);
-					break;
-				}
-
-				svcSleepThread(100000);
-			}
-		}
-
-		stop = true;
-		delete(info->file);
-		return;
-	}
-
-	/* ここから下は従来のMP3デコード処理 */
 	struct decoder_fn decoder;
+	struct playbackInfo_t* info = (playbackInfo_t*)infoIn;
 	int16_t*	buffer[2] = {NULL};
 	ndspWaveBuf	waveBuf[2];
 	bool		lastbuf = false,isNdspInit = false,isMp3 = false;
@@ -215,7 +137,8 @@ void playFile(void* infoIn){
 	buffer[0] = (int16_t*)linearAlloc(decoder.buffSize * sizeof(int16_t));
 	buffer[1] = (int16_t*)linearAlloc(decoder.buffSize * sizeof(int16_t));
 
-	CHANNEL=6;
+	if(ndspChnIsPlaying(6)==true)CHANNEL=7;
+	else CHANNEL=6;
 	ndspChnWaveBufClear(CHANNEL);
 	ndspChnReset(CHANNEL);
 	ndspChnSetInterp(CHANNEL,NDSP_INTERP_LINEAR);
@@ -303,7 +226,6 @@ inline int changeFile(const char* ep_file,struct playbackInfo_t* playbackInfo,bo
 	s32 prio;
 	static Thread thread = NULL;
 
-	stopPlayback();
 	if (New||isEmu) {
 		Decode_CoreID = 2;
 		APT_SetAppCpuTimeLimit(0);
@@ -317,51 +239,19 @@ inline int changeFile(const char* ep_file,struct playbackInfo_t* playbackInfo,bo
 		APT_SetAppCpuTimeLimit(5);
 	}
 	if (thread != NULL) {
+		ndspChnSetPaused(CHANNEL,true);
+		stopPlayback();
 
 		threadJoin(thread,U64_MAX);
 		threadFree(thread);
 		thread = NULL;
 	}
 
-	closeOpenDspStream();
 	if (ep_file == NULL || playbackInfo == NULL)
 		return 0;
 
 	playbackInfo->file = strdup(ep_file);
 	playbackInfo->isPlay = p_isPlayMain;
-
-	int fileType = getFileType(ep_file);
-
-	// OGGをOpenDSPで開く
-	if (fileType == FILE_TYPE_VORBIS) {
-		opendspAudioConfig config = OPENDSP_AUDIO_CONFIG_INIT;
-		config.channel = 7;
-
-		Result result = opendspAudioOpen(&openDspStream, ep_file, &config);
-
-		if (R_SUCCEEDED(result)) {
-			opendspAudioInfo info = {.struct_size = sizeof(opendspAudioInfo)};
-
-			result = opendspAudioGetInfo(openDspStream, &info);
-
-			if (R_SUCCEEDED(result)) {
-				// ミックス設定
-				opendspAudioSetMix(openDspStream, mix);
-
-				// 再生速度設定
-				opendspAudioSetRate(openDspStream,(float)info.sample_rate * mspeed());
-
-				// 開始位置設定
-				double seekTime = starttime();
-				if (seekTime > 0.0) {
-					opendspAudioSeek(openDspStream,(u64)(seekTime * info.sample_rate));
-				}
-			}
-			else {
-				closeOpenDspStream();
-			}
-		}
-	}
 
 	svcGetThreadPriority(&prio,CUR_THREAD_HANDLE);
 	thread = threadCreate(playFile,playbackInfo,DECODE_MEM,prio - 1,Decode_CoreID,false);
