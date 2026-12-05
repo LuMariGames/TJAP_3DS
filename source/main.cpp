@@ -70,6 +70,7 @@ void exit_main(){
 	fontfree();
 	C2D_Fini();
 	C3D_Fini();
+	stop_main_music();
 	exit_music();
 	exit_option();
 	exit_skin();
@@ -1113,7 +1114,7 @@ int main(){
 				TotalFailedCount=dcd;
 			}
 
-			if ((key&KEY_SELECT||key&KEY_START)&&(!isPlayMain||ndspChnIsPlaying(CHANNEL))){
+			if ((key&KEY_SELECT||key&KEY_START)&&(!isPlayMain||isPlaying())){
 				togglePlayback();
 				toggle_time(0);
 				toggle_time(1);
@@ -1260,7 +1261,7 @@ int main(){
 					break;
 				}
 			}
-			if ((get_notes_finish()&&!ndspChnIsPlaying(CHANNEL))||(courselife==0&&course==COURSE_TOWER)){
+			if ((get_notes_finish()&&!isPlaying())||(courselife==0&&course==COURSE_TOWER)){
 				if(TJA_Header.course==COURSE_ENDLESSDAN&&0>=dcd){
 					get_SelectedId(&SelectedSong,&course);
 					scene_state = SCENE_MAINLOAD;
@@ -1359,7 +1360,7 @@ bool get_isPause(){
 	return isPause;
 }
 void set_isPause(){
-	ndspChnSetPaused(CHANNEL,true);
+	pasue_main_music();
 	home_time(0);
 	home_time(1);
 	isPause = true;
