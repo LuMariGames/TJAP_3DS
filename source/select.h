@@ -3,7 +3,7 @@
 
 typedef struct {
 
-	int level[8],x,y,tmp,genre;
+	int level[8],x,y,genre,side; //tmp;
 	char title[256],subtitle[256],path[256],tja[256],wave[256];
 	bool course[8],course_exist[8];
 } LIST_T;
