@@ -169,11 +169,11 @@ inline void load_file_list(const char* path) {
 					strlcpy(item.path,path,sizeof(item.path));
 					item.genre=GENRE_MAX+1;
 					if(!load_tja_head_simple(&item)){
-						conv_tja(item);
-						load_tja_head_simple(&item);
+						conv_tja(item); load_tja_head_simple(&item);
 					}
-					loadend=1;
-					++SongCount;
+					if(!isEx&&item.side==2)item.pop_back();
+					else if(isEx&&item.side==1)item.pop_back();
+					else {loadend=1; ++SongCount;}
 				}
 				if (strstr(dp->d_name,GENRE_FILE)!=NULL) {
 
