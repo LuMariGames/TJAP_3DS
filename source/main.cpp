@@ -541,9 +541,11 @@ int main(){
 		case SCENE_SELECTLOAD:	//ロード画面
 
 			aptSetSleepAllowed(false);
+			if (loadend==0&&(keyhold&KEY_A&KEY_B&KEY_X&KEY_Y))isEx=true;
 			snprintf(get_buffer(),BUFFER_SIZE,"TJAPlayer for 3DS v%s",VERSION);
 			draw_select_text(120,70,get_buffer());
 			draw_select_text(120,100,"Now Loading...");
+			if (isEx)draw_select_text(0,200,"inner notechart mode!");
 			if (loadend>0)draw_select_text(0,225,"SELECT to Skip ");
 
 			if (tp.px != 0&&tp.py != 0){	//タッチ位置の取得
