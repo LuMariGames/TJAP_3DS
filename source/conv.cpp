@@ -4,13 +4,15 @@ SJIS2Uni - by LuMariGames
 A library for performing character encoding conversion in software.
 */
 
+#include <cstdint>
+
 const char* sijs2u8(char text0, char text1){
 
 	unsigned int code;
 	code = text0 << 8;
 	code += text1;
 
-	if(text0>=0xA1&&text0<=0xDF){goto 1byte;}
+	if(text0>=0xA1&&text0<=0xDF){goto onebyte;}
 	switch (code) {
 	case 0x8191:return(const char*)"¢";
 	case 0x8192:return(const char*)"£";
@@ -6894,7 +6896,7 @@ const char* sijs2u8(char text0, char text1){
 	default:return(const char*)"-10";
 	}
 
-1byte:
+onebyte:
 
 	switch (text0) {
 	case 0xA1:return(const char*)"｡";
