@@ -786,7 +786,7 @@ void conv_tja(LIST_T Song){
 		fputc(0xBF,fp);
 		while(*dst){
 			if(strncmp(sijs2u8(dst[0],dst[1]),"-10",3)==0){
-				if (*dst == '\r' && *(dst + 1) == '\n') {
+				if (*dst=='\r' && *(dst+1)=='\n') {
 					fputc(*dst++, fp); // \r
 					fputc(*dst++, fp); // \n
 				} 
@@ -800,7 +800,8 @@ void conv_tja(LIST_T Song){
 			}
 			else {
 				fprintf(fp,"%s",sijs2u8(dst[0],dst[1]));
-				dst += 2;
+				if(dst[0]>=0xA1&&dst[0]<=0xDF)*dst++;
+				else dst+=2;
 			}
 		}
 		fclose(fp);
