@@ -1,5 +1,8 @@
-#include "header.h"
-#include <stdio.h>
+/*
+SJIS2Uni - by LuMariGames
+文字コード変換をソフトウェア上で行うライブラリ。
+A library for performing character encoding conversion in software.
+*/
 
 const char* sijs2u8(char text0, char text1){
 
@@ -7,6 +10,7 @@ const char* sijs2u8(char text0, char text1){
 	code = text0 << 8;
 	code += text1;
 
+	if(text0>=0xA1&&text0<=0xDF){goto 1byte;}
 	switch (code) {
 	case 0x8191:return(const char*)"¢";
 	case 0x8192:return(const char*)"£";
@@ -6889,9 +6893,78 @@ const char* sijs2u8(char text0, char text1){
 	case 0x818F:return(const char*)"￥";
 	default:return(const char*)"-10";
 	}
+
+1byte:
+
+	switch (text0) {
+	case 0xA1:return(const char*)"｡";
+	case 0xA2:return(const char*)"｢";
+	case 0xA3:return(const char*)"｣";
+	case 0xA4:return(const char*)"､";
+	case 0xA5:return(const char*)"･";
+	case 0xA6:return(const char*)"ｦ";
+	case 0xA7:return(const char*)"ｧ";
+	case 0xA8:return(const char*)"ｨ";
+	case 0xA9:return(const char*)"ｩ";
+	case 0xAA:return(const char*)"ｪ";
+	case 0xAB:return(const char*)"ｫ";
+	case 0xAC:return(const char*)"ｬ";
+	case 0xAD:return(const char*)"ｭ";
+	case 0xAE:return(const char*)"ｮ";
+	case 0xAF:return(const char*)"ｯ";
+	case 0xB0:return(const char*)"ｰ";
+	case 0xB1:return(const char*)"ｱ";
+	case 0xB2:return(const char*)"ｲ";
+	case 0xB3:return(const char*)"ｳ";
+	case 0xB4:return(const char*)"ｴ";
+	case 0xB5:return(const char*)"ｵ";
+	case 0xB6:return(const char*)"ｶ";
+	case 0xB7:return(const char*)"ｷ";
+	case 0xB8:return(const char*)"ｸ";
+	case 0xB9:return(const char*)"ｹ";
+	case 0xBA:return(const char*)"ｺ";
+	case 0xBB:return(const char*)"ｻ";
+	case 0xBC:return(const char*)"ｼ";
+	case 0xBD:return(const char*)"ｽ";
+	case 0xBE:return(const char*)"ｾ";
+	case 0xBF:return(const char*)"ｿ";
+	case 0xB0:return(const char*)"ﾀ";
+	case 0xC1:return(const char*)"ﾁ";
+	case 0xC2:return(const char*)"ﾂ";
+	case 0xC3:return(const char*)"ﾃ";
+	case 0xC4:return(const char*)"ﾄ";
+	case 0xC5:return(const char*)"ﾅ";
+	case 0xC6:return(const char*)"ﾆ";
+	case 0xC7:return(const char*)"ﾇ";
+	case 0xC8:return(const char*)"ﾈ";
+	case 0xC9:return(const char*)"ﾉ";
+	case 0xCA:return(const char*)"ﾊ";
+	case 0xCB:return(const char*)"ﾋ";
+	case 0xCC:return(const char*)"ﾌ";
+	case 0xCD:return(const char*)"ﾍ";
+	case 0xCE:return(const char*)"ﾎ";
+	case 0xCF:return(const char*)"ﾏ";
+	case 0xD0:return(const char*)"ﾐ";
+	case 0xD1:return(const char*)"ﾑ";
+	case 0xD2:return(const char*)"ﾒ";
+	case 0xD3:return(const char*)"ﾓ";
+	case 0xD4:return(const char*)"ﾔ";
+	case 0xD5:return(const char*)"ﾕ";
+	case 0xD6:return(const char*)"ﾖ";
+	case 0xD7:return(const char*)"ﾗ";
+	case 0xD8:return(const char*)"ﾘ";
+	case 0xD9:return(const char*)"ﾙ";
+	case 0xDA:return(const char*)"ﾚ";
+	case 0xDB:return(const char*)"ﾛ";
+	case 0xDC:return(const char*)"ﾜ";
+	case 0xDD:return(const char*)"ﾝ";
+	case 0xDE:return(const char*)"ﾞ";
+	case 0xDF:return(const char*)"ﾟ";
+	default:return(const char*)"-10";
+	}
 }
 
-u8 isUTF8(const char* str) {
+uint8_t isUTF8(const char* str) {
 	const unsigned char* p = reinterpret_cast<const unsigned char*>(str);
 	
 	// BOM (Byte Order Mark) がある場合はスキップする

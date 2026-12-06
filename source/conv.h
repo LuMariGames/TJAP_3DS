@@ -1,5 +1,5 @@
 #pragma once
-#include <string>
+#include <cstdint>
 
 const char* sijs2u8(char text0, char text1);
-u8 isUTF8(const char* str);
+uint8_t isUTF8(const char* str);
