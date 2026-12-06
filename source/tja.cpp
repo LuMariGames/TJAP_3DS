@@ -531,7 +531,7 @@ bool load_tja_head(int course,LIST_T Song){
 		}
 		fclose(fp);
 		if(Current_Header.scorediff==-1&&Current_Header.scoremode==-1)Current_Header.scoremode=3;
-		else Current_Header.scoremode=2;
+		else if(Current_Header.scoremode==-1)Current_Header.scoremode=2;
 		return isSTART;
 	}
 	else {
