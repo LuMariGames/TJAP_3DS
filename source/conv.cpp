@@ -6930,7 +6930,7 @@ onebyte:
 	case 0xBD:return(const char*)"ｽ";
 	case 0xBE:return(const char*)"ｾ";
 	case 0xBF:return(const char*)"ｿ";
-	case 0xB0:return(const char*)"ﾀ";
+	case 0xC0:return(const char*)"ﾀ";
 	case 0xC1:return(const char*)"ﾁ";
 	case 0xC2:return(const char*)"ﾂ";
 	case 0xC3:return(const char*)"ﾃ";
