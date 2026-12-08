@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <cmath>
 
+#include "vorbis.h"
+#include "mp3.h"
 #include "header.h"
 #include "main.h"
 #include "option.h"
