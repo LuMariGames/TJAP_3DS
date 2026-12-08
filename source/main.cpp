@@ -67,6 +67,7 @@ void exit_main(){
 
 	C2D_TextBufDelete(g_dynamicBuf);
 
+	stop_main_music();
 	fontfree();
 	C2D_Fini();
 	C3D_Fini();
@@ -519,6 +520,7 @@ int main(){
 
 	while (aptMainLoop()){
 
+		updatePlayback();
 		if (isExit)break;
 		hidScanInput();
 		hidTouchRead(&tp);

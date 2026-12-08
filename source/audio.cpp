@@ -2,6 +2,8 @@
 #include <ogg/ogg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <opendsp.h>
+#include <opendsp/audio.h>
 
 #include "header.h"
 #include "option.h"
@@ -27,9 +29,28 @@ typedef struct {
 Sound sound[SNUM];
 ndspWaveBuf waveBuf[SNUM];
 
+static bool audio_initialized = false;
+
+static void init_audio_backend() {
+	if (audio_initialized) return;
+
+	Result result = opendspInit();
+
+	if (R_FAILED(result)) svcBreak(USERBREAK_PANIC);
+
+	result = opendspAudioInit((1u << 6));
+
+	if (R_FAILED(result)) {
+		opendspExit();
+		svcBreak(USERBREAK_PANIC);
+	}
+
+	audio_initialized = true;
+}
+
 void load_sound() {
 
-	ndspInit();
+	init_audio_backend();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][30] = {
 		"romfs:/don.ogg",
@@ -112,7 +133,7 @@ void load_sound() {
 
 void sd_load_sound() {
 
-	ndspInit();
+	init_audio_backend();
 	ndspSetOutputCount(1);
 	char sound_address[SOUND_NUMBER][40] = {
 		"sdmc:/tjafiles/theme/don.ogg",
@@ -363,5 +384,10 @@ void exit_music() {
 	for (int i = 0; i < SNUM; ++i) {
 		linearFree(sound[i].data);
 	}
-	ndspExit();
+	if (audio_initialized) {
+		opendspAudioExit();
+		opendspExit();
+
+		audio_initialized = false;
+	}
 }
