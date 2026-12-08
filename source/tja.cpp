@@ -1386,7 +1386,7 @@ void get_command_value(char* buf,COMMAND_T *Command){
 		}
 		/*else if(strcmp(command,"BMSCROLL")==0)Command->knd=COMMAND_BMSCROLL;
 		else if(strcmp(command,"HBSCROLL")==0)Command->knd=COMMAND_HBSCROLL;*/
-		else Command->knd=-1;
+		else Command->knd=0;
 
 		free(command);
 		free(value);
