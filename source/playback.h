@@ -13,6 +13,15 @@ enum file_types {
     FILE_TYPE_MP3
 };
 
+struct decoder_fn{
+	int (* init)(const char* file);
+	uint32_t (* rate)(void);
+	uint8_t (* channels)(void);
+	size_t buffSize;
+	uint64_t (* decode)(void*);
+	void (* exit)(void);
+	long (* bitrate)(void);
+};
 struct playbackInfo_t {
     char* file;
     bool* isPlay;
