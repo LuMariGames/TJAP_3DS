@@ -1345,6 +1345,11 @@ void play_songs(char* ptr) {
 	}
 	else if(0<dcd){
 		scene_state = SCENE_RESULT;
+		TJA_HEADER_T TJA_Header;
+		get_tja_header(&TJA_Header);
+		TJA_Header.title=SelectedSong.title;
+		TJA_Header.subtitle=SelectedSong.subtitle;
+		set_tja_header(&TJA_Header);
 		return;
 	}
 	playcnt=cnt+150;
