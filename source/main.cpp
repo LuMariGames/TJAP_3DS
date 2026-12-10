@@ -1266,10 +1266,6 @@ int main(){
 					scene_state = SCENE_MAINLOAD;
 				}
 				else scene_state = SCENE_RESULT;
-				get_tja_header(&TJA_Header);
-				TJA_Header.title=SelectedSong.title;
-				TJA_Header.subtitle=SelectedSong.subtitle;
-				set_tja_header(&TJA_Header);
 				char abs_path[521];
 				if(course==COURSE_ENDLESSDAN){
 					int MaxCourse=-1;
@@ -1312,7 +1308,13 @@ int main(){
 			break;
 		case SCENE_RESULT:
 
-			if (cnt<=0&&!Option.dispFps&&TotalBadCount<=0)play_sound((get_isauto()?66:65));
+			if (cnt<=0){
+				get_tja_header(&TJA_Header);
+				TJA_Header.title=SelectedSong.title;
+				TJA_Header.subtitle=SelectedSong.subtitle;
+				set_tja_header(&TJA_Header);
+				if(!Option.dispFps&&TotalBadCount<=0)play_sound((get_isauto()?66:65));
+			}
 			stopPlayback();
 			draw_gauge_result(sprites);
 			draw_result();
@@ -1345,11 +1347,6 @@ void play_songs(char* ptr) {
 	}
 	else if(0<dcd){
 		scene_state = SCENE_RESULT;
-		TJA_HEADER_T TJA_Header;
-		get_tja_header(&TJA_Header);
-		TJA_Header.title=SelectedSong.title;
-		TJA_Header.subtitle=SelectedSong.subtitle;
-		set_tja_header(&TJA_Header);
 		return;
 	}
 	playcnt=cnt+150;
