@@ -83,9 +83,8 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 			NotesCount=0;
 			if(Measure[MeasureCount].branch!=Branch.course&&Measure[MeasureCount].branch!=-1){
 
-				int branch=((Branch.course==-1)?0:Branch.course-11);
-				get_command_value(tja_notes[Measure[MeasureCount].notes],&Command);
-				if(balloon[branch][0]==-1&&Command.knd!=-1&&
+				int branch=((Measure[MeasureCount].branch==-1)?0:Measure[MeasureCount].branch-11);
+				if(balloon[branch][0]==-1&&Measure[MeasureCount].command!=-1&&
 					(strstr(tja_notes[Measure[MeasureCount].notes],"7")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"9")!=NULL||
 					strstr(tja_notes[Measure[MeasureCount].notes],"D")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"P")!=NULL))
 					++BalloonCount[0];
