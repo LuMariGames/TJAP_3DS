@@ -1100,7 +1100,7 @@ void load_tja_notes(int course,LIST_T Song){
 						ly=Beforely;
 						break;
 					case COMMAND_NEXTSONG:
-						PreJudge+=2.507264729*Option.musicspeed;
+						PreJudge+=(2.507264729-Option.offset)*Option.musicspeed;
 						break;
 					}
 				}
