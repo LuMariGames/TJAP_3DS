@@ -81,6 +81,9 @@ bool load_tja_head(int course,LIST_T Song){
 	Current_Header.wave=(char*)"audio.ogg";
 	Current_Header.offset=0;
 	Current_Header.balloon[0][0]=5;
+	Current_Header.balloon[1][0]=-1;
+	Current_Header.balloon[2][0]=-1;
+	Current_Header.balloon[3][0]=-1;
 	Current_Header.songvol=80;
 	Current_Header.sevol=80;
 	Current_Header.scoreinit=-1;
