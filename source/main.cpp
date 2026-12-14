@@ -1188,7 +1188,10 @@ int main(){
 			//譜面が先
 			if (offset>0&&(!isNotesStart || !isMusicStart)&& measure<=0){
 
-				if (CurrentTimeMain>=0&&!isNotesStart)isNotesStart = true;
+				if (CurrentTimeMain>=0&&!isNotesStart){
+					isNotesStart = true;
+					get_current_time(TIME_NOTES);
+				}
 				if (CurrentTimeMain>=offset+FirstMeasureTime&&!isMusicStart){
 					isPlayMain = true;
 					isMusicStart = true;
@@ -1202,7 +1205,10 @@ int main(){
 					isPlayMain = true;
 					isMusicStart = true;
 				}
-				if (CurrentTimeMain>=0&&!isNotesStart)isNotesStart = true;
+				if (CurrentTimeMain>=0&&!isNotesStart){
+					isNotesStart = true;
+					get_current_time(TIME_NOTES);
+				}
 			}
 			else if (measure>0&&(!isNotesStart || !isMusicStart)){
 
@@ -1210,7 +1216,10 @@ int main(){
 					isPlayMain = true;
 					isMusicStart = true;
 				}
-				if (CurrentTimeMain>=0&&!isNotesStart)isNotesStart = true;
+				if (CurrentTimeMain>=0&&!isNotesStart){
+					isNotesStart = true;
+					get_current_time(TIME_NOTES);
+				}
 			}
 			if (playcnt==cnt&&isPlayMain==false){
 				isPlayMain = true;
