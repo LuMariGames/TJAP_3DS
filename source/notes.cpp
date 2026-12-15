@@ -41,6 +41,23 @@ NotesNumber;	//何番目のノーツか
 bool isNotesLoad=true,isJudgeDisp=false,isPttBorder=false,isGOGOTime=false,isLevelHold=false,isHBSCROLL=false;
 double JudgeMakeTime,JudgeY,JudgeEffectCnt,OffSetTime;
 
+// 風船音符の開始数を取得
+int count_balloon_notes(const char* notes){
+
+	int count=0;
+	char prev=0;
+
+	for(int i=0;notes[i]!='\0'&&notes[i]!=','&&notes[i]!='\n'&&notes[i]!='/';++i){
+
+		char c=notes[i];
+		if((c=='7'||c=='9'||c=='D'||c=='P')&&c!=prev){
+			++count;
+		}
+		prev=c;
+	}
+	return count;
+}
+
 void change_judge(void *arg){
 	float movx=judgedata.movex,movy=judgedata.movey;
 	for(int i=0;i<judgedata.time;++i){
@@ -84,10 +101,8 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 			if(Measure[MeasureCount].branch!=Branch.course&&Measure[MeasureCount].branch!=-1){
 
 				int branch=Measure[MeasureCount].branch-11;
-				if(balloon[branch][0]==-1&&Measure[MeasureCount].command!=-1&&
-					(strstr(tja_notes[Measure[MeasureCount].notes],"7")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"9")!=NULL||
-					strstr(tja_notes[Measure[MeasureCount].notes],"D")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"P")!=NULL))
-					++BalloonCount[0];
+				if(balloon[branch][0]==-1&&Measure[MeasureCount].command==-1)
+					BalloonCount[0]+=count_balloon_notes(tja_notes[Measure[MeasureCount].notes]);
 				++MeasureCount;
 				continue;
 			}
