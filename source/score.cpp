@@ -14,7 +14,7 @@ TotalPerfectCount,TotalNiceCount,TotalBadCount,TotalScore,TotalRollCount,TotalBo
 BefTotalBadCount,BefTotalNiceCount,BefTotalPerfectCount,BefTotalScore,BefTotalRollCount,BefTotalCount,BefMaxComboCount,BefTotalGaugeCount,BefTotalBombCount,
 TotalCount,MaxComboCount,CurrentPerfectCount,CurrentNiceCount,CurrentBadCount,
 CurrentTotalRollCount,CurrentRollCount,CurrentScore,CurrentDaiNotes;
-int CurrentBalloonCount,isBadCondition=-1;
+int CurrentBalloonCount,isBadCondition=-1,branch_lane=COMMAND_N;
 double BaseCeilingPoint,tmp,Precision,CurrentPrecision;
 TJA_HEADER_T TJA_Header;
 char buf_score[160];
@@ -28,6 +28,7 @@ void init_guage_structure(){
 	Gauge.score=0;
 	Gauge.norma=0;
 	Gauge.soul=0;
+	branch_lane=COMMAND_N;
 }
 
 void init_score(){
@@ -403,12 +404,12 @@ void draw_gauge_result(C2D_Sprite (&sprites)[SPRITES_NUMER]){
 
 void draw_lane(C2D_Sprite (&sprites)[SPRITES_NUMER],int kcnt,int dcnt){
 
-
 	if(get_isBranch()==true){
 
 		int branch=get_branch_course();
+		if(branch!=-1)branch_lane=branch;
 
-		switch(branch){
+		switch(branch_lane){
 		case COMMAND_N:
 		default:
 			C2D_SpriteSetPos(&sprites[SPRITE_CHART_NORMAL],350,110);
