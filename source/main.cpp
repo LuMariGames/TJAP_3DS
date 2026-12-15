@@ -1046,7 +1046,6 @@ int main(){
 					break;
 				}
 			}
-
 			C2D_DrawImage(sprites[SPRITE_TOP_2].image,&sprites[SPRITE_TOP_2].params,NULL);
 			C2D_DrawSprite(&sprites[SPRITE_DONCHAN_0+time_count()]);
 			if (isAniBg&&bgcnt == 0)C2D_DrawImage(sprites[SPRITES_NUMER-1].image,&sprites[SPRITE_BACKGROUND].params,NULL);
@@ -1070,18 +1069,17 @@ int main(){
 				C2D_SpriteSetPos(&sprites[mintime3],300,192);
 				C2D_DrawSprite(&sprites[mintime3]);
 			}
-
 			draw_lane(sprites,katsu_cnt,don_cnt);
 			draw_gauge(sprites);
 			draw_emblem(sprites);
+			draw_score(sprites);
+			draw_title();
+			if (course==COURSE_DAN||TJA_Header.course==COURSE_ENDLESSDAN)draw_condition();
 
 			if (isNotesStart){
 				tja_to_notes(isDon,isKatsu,notes_cnt,sprites);
 				if (!isPause)++notes_cnt;
 			}
-			draw_score(sprites);
-			draw_title();
-			if (course==COURSE_DAN||TJA_Header.course==COURSE_ENDLESSDAN)draw_condition();
 
 			//下画面
 			if (katsu_cnt>0)C2D_TargetClear(bottom,C2D_Color32(0x73,0xF7,0xEF,0xFF));
