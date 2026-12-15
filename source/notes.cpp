@@ -1533,7 +1533,6 @@ void draw_notes_text(float x,float y,const char *text,float *width,float *height
 	float iw,ih,size=0.6f;
 	C2D_TextBufClear(g_NotesText);
 	C2D_TextFontParse(&NotesText,font,g_NotesText,text);
-	C2D_TextOptimize(&NotesText);
 	C2D_TextGetDimensions(&NotesText,0.6f,0.6f,&iw,&ih);
 	if(iw>395.0f)size*=(395.0f/iw);
 	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-2,y,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
@@ -1561,7 +1560,6 @@ void draw_condition_text(float x,float y,const char *text,float *width,float *he
 	float size=0.55f;
 	C2D_TextBufClear(g_NotesText);
 	C2D_TextParse(&NotesText,g_NotesText,text);
-	C2D_TextOptimize(&NotesText);
 	C2D_TextGetDimensions(&NotesText,size,size,width,height);
 	C2D_DrawText(&NotesText,C2D_WithColor,x,y,1.0f,size,size,C2D_Color32f(1,1,1,1.0f));
 }
