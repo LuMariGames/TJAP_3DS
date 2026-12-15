@@ -83,7 +83,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 			NotesCount=0;
 			if(Measure[MeasureCount].branch!=Branch.course&&Measure[MeasureCount].branch!=-1){
 
-				int branch=((Measure[MeasureCount].branch==-1)?0:Measure[MeasureCount].branch-11);
+				int branch=Measure[MeasureCount].branch-11;
 				if(balloon[branch][0]==-1&&Measure[MeasureCount].command!=-1&&
 					(strstr(tja_notes[Measure[MeasureCount].notes],"7")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"9")!=NULL||
 					strstr(tja_notes[Measure[MeasureCount].notes],"D")!=NULL||strstr(tja_notes[Measure[MeasureCount].notes],"P")!=NULL))
@@ -248,7 +248,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 						RollState=NOTES_BALLOON;
 						roll_id=make_balloon_start(id);
 						if(roll_id!=-1){
-							int branch=((Branch.course==-1)?0:Branch.course-11);
+							int branch=((Measure[MeasureCount].branch==-1)?0:Measure[MeasureCount].branch-11);
 							if(balloon[branch][0]==-1)branch=0;
 							BalloonNotes[roll_id].current_hit=0;
 							if(balloon[branch][BalloonCount[branch]]>0)BalloonNotes[roll_id].need_hit=balloon[branch][BalloonCount[branch]];
