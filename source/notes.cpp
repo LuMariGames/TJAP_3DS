@@ -1536,15 +1536,15 @@ void draw_notes_text(float x,float y,const char *text,float *width,float *height
 	C2D_TextOptimize(&NotesText);
 	C2D_TextGetDimensions(&NotesText,0.6f,0.6f,&iw,&ih);
 	if(iw>395.0f)size*=(395.0f/iw);
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-2,y,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y-2,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+2,y,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y+2,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-1,y-1,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+1,y-1,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-1,y+1,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+1,y+1,1.0f,size,size,C2D_Color32f(0,0,0,1.0f));
-	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y,1.0f,size,size,C2D_Color32f(1,1,1,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-2,y,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y-2,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+2,y,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y+2,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-1,y-1,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+1,y-1,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x-1,y+1,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x+1,y+1,0.f,size,size,C2D_Color32f(0,0,0,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor|C2D_AlignRight,x,y,0.f,size,size,C2D_Color32f(1,1,1,1.0f));
 }
 
 inline void draw_lyric_text(const char *text){
@@ -1553,7 +1553,7 @@ inline void draw_lyric_text(const char *text){
 	C2D_TextBufClear(g_NotesText);
 	C2D_TextParse(&NotesText,g_NotesText,text);
 	C2D_TextOptimize(&NotesText);
-	C2D_DrawText(&NotesText,C2D_WithColor | C2D_AlignCenter,200,222,1.0f,size,size,C2D_Color32(0xFF,0xFF,0xFF,0xFF));
+	C2D_DrawText(&NotesText,C2D_WithColor | C2D_AlignCenter,200,222,0.f,size,size,C2D_Color32(0xFF,0xFF,0xFF,0xFF));
 }
 
 void draw_condition_text(float x,float y,const char *text,float *width,float *height){
@@ -1563,7 +1563,7 @@ void draw_condition_text(float x,float y,const char *text,float *width,float *he
 	C2D_TextParse(&NotesText,g_NotesText,text);
 	C2D_TextOptimize(&NotesText);
 	C2D_TextGetDimensions(&NotesText,size,size,width,height);
-	C2D_DrawText(&NotesText,C2D_WithColor,x,y,1.0f,size,size,C2D_Color32f(1,1,1,1.0f));
+	C2D_DrawText(&NotesText,C2D_WithColor,x,y,0.f,size,size,C2D_Color32f(1,1,1,1.0f));
 }
 
 void draw_title(){
