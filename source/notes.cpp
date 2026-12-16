@@ -265,7 +265,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 						if(roll_id!=-1){
 							int branch=((Measure[MeasureCount].branch==-1)?0:Measure[MeasureCount].branch-11);
 							if(branch!=0&&balloon[branch][0]==-1)branch=0;
-							else if(balloon[1][0]!=-1)branch=1;
+							else if(branch==0&&balloon[1][0]!=-1)branch=1;
 							BalloonNotes[roll_id].current_hit=0;
 							if(balloon[branch][BalloonCount[branch]]>0)BalloonNotes[roll_id].need_hit=balloon[branch][BalloonCount[branch]];
 							else BalloonNotes[roll_id].need_hit=5;
