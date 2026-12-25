@@ -14,7 +14,7 @@ struct {
 } judgedata;
 
 Thread judgemove;
-int balloon[4][256],BalloonCount[4],NowMeCount,JBS=-1,JRS=-1,isgamemode=0,id=0;
+int balloon[4][256],BalloonCount[4],NowMeCount,JBS=-1,JRS=-1,id=0;
 double bpm,offset;
 constexpr double conbpm=1.0/240.0;
 float NowBPM=120.0f;
@@ -696,24 +696,24 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 
 				switch(Notes[i].knd){
 				case NOTES_DON:
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_KONGA));
+					play_sound(SOUND_DON);
 					make_judge(PERFECT,CurrentTimeNotes);
 					break;
 				case NOTES_BIGDON:
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_KONGA));
+					play_sound(SOUND_DON);
 					make_judge(SPECIAL_PERFECT,CurrentTimeNotes);
 					break;
 				case NOTES_KATSU:
-					play_sound(((isgamemode==0)?SOUND_KATSU:SOUND_CLAP));
+					play_sound(SOUND_KATSU);
 					make_judge(PERFECT,CurrentTimeNotes);
 					break;
 				case NOTES_BIGKATSU:
-					play_sound(((isgamemode==0)?SOUND_KATSU:SOUND_CLAP));
+					play_sound(SOUND_KATSU);
 					make_judge(SPECIAL_PERFECT,CurrentTimeNotes);
 					break;
 				case NOTES_PURPLE:
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_KONGA));
-					play_sound(((isgamemode==0)?SOUND_KATSU:SOUND_CLAP));
+					play_sound(SOUND_DON);
+					play_sound(SOUND_KATSU);
 					make_judge(PERFECT,CurrentTimeNotes);
 					break;
 				}
@@ -729,11 +729,11 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 
 				if(JudgeRollState==NOTES_ROLL){
 					update_score(ROLL);
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_KONGA));
+					play_sound(SOUND_DON);
 				}
 				else if(JudgeRollState==NOTES_BIGROLL){
 					update_score(BIG_ROLL);
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_CLAP));
+					play_sound(SOUND_DON);
 				}
 			}
 		}
@@ -744,11 +744,11 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 
 				if(Notes[BalloonNotes[JudgeBalloonState].start_id].knd==NOTES_DENDEN &&
 					isDendenCH==1){
-					play_sound(((isgamemode==0)?SOUND_KATSU:SOUND_CLAP));
+					play_sound(SOUND_KATSU);
 					isDendenCH=0;
 				}
 				else {
-					play_sound(((isgamemode==0)?SOUND_DON:SOUND_KONGA));
+					play_sound(SOUND_DON);
 					isDendenCH=1;
 				}
 
@@ -901,8 +901,8 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 		if(JudgeRollState!=-1){	//連打
 
 			for(int i=0,j=(isDon+isKatsu);i<j;++i){
-				if(JudgeRollState==NOTES_ROLL&&((isgamemode==3&&i<isDon)||isgamemode==0))update_score(ROLL);
-				else if(JudgeRollState==NOTES_BIGROLL&&((isgamemode==3&&i<isKatsu)||isgamemode==0))update_score(BIG_ROLL);
+				if(JudgeRollState==NOTES_ROLL)update_score(ROLL);
+				else if(JudgeRollState==NOTES_BIGROLL)update_score(BIG_ROLL);
 			}
 		}
 
@@ -1149,18 +1149,10 @@ inline void notes_draw(const double CurrentTimeNotes,C2D_Sprite (&sprites)[SPRIT
 							C2D_DrawImage(sprites[SPRITE_ROLL_INT].image,&sprites[SPRITE_ROLL_INT].params,&DummyTint);
 						}
 					}
-					switch (isgamemode){
-					case 0:	//taiko
-						sprites[SPRITE_ROLL_START].params.pos.x=Notes[i].x;
-						sprites[SPRITE_ROLL_START].params.pos.y=Notes[i].y;
-						if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_ROLL_START].image,&sprites[SPRITE_ROLL_START].params,&DummyTint);
-						break;
-					case 3:	//konga
-						sprites[SPRITE_DON].params.pos.x=Notes[i].x;
-						sprites[SPRITE_DON].params.pos.y=Notes[i].y;
-						if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_DON].image,&sprites[SPRITE_DON].params,&DummyTint);
-						break;
-					}
+					sprites[SPRITE_ROLL_START].params.pos.x=Notes[i].x;
+					sprites[SPRITE_ROLL_START].params.pos.y=Notes[i].y;
+					if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_ROLL_START].image,&sprites[SPRITE_ROLL_START].params,&DummyTint);
+					break;
 				}
 				break;
 			case NOTES_BIGROLL:
@@ -1184,18 +1176,10 @@ inline void notes_draw(const double CurrentTimeNotes,C2D_Sprite (&sprites)[SPRIT
 							C2D_DrawImage(sprites[SPRITE_BIG_ROLL_INT].image,&sprites[SPRITE_BIG_ROLL_INT].params,&DummyTint);
 						}
 					}
-					switch (isgamemode){
-					case 0:	//taiko
-						sprites[SPRITE_BIG_ROLL_START].params.pos.x=Notes[i].x;
-						sprites[SPRITE_BIG_ROLL_START].params.pos.y=Notes[i].y;
-						if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_BIG_ROLL_START].image,&sprites[SPRITE_BIG_ROLL_START].params,&DummyTint);
-						break;
-					case 3:	//konga
-						sprites[SPRITE_BIG_KATSU].params.pos.x=Notes[i].x;
-						sprites[SPRITE_BIG_KATSU].params.pos.y=Notes[i].y;
-						if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_BIG_KATSU].image,&sprites[SPRITE_BIG_KATSU].params,&DummyTint);
-						break;
-					}
+					sprites[SPRITE_BIG_ROLL_START].params.pos.x=Notes[i].x;
+					sprites[SPRITE_BIG_ROLL_START].params.pos.y=Notes[i].y;
+					if(Notes[i].x>-64.f&&Notes[i].x<464.f&&Notes[i].y<304.f&&Notes[i].y>-64.f)C2D_DrawImage(sprites[SPRITE_BIG_ROLL_START].image,&sprites[SPRITE_BIG_ROLL_START].params,&DummyTint);
+					break;
 				}
 				break;
 			case NOTES_BALLOON:
@@ -1649,7 +1633,6 @@ void init_notes(TJA_HEADER_T TJA_Header){
 	Command.val[1]=0;
 	Command.val[2]=0;
 	isHBSCROLL=TJA_Header.isHBS;
-	isgamemode=TJA_Header.gamemode;
 	bpm=TJA_Header.bpm;
 	offset=TJA_Header.offset+Option.offset;
 	if(offset>0||Option.measure>0)offset=0.0;
