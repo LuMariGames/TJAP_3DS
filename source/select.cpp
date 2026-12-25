@@ -234,8 +234,8 @@ void disp_file_list() {
 		++SNum;
 	}
 	if (isSearch) {
-		if (cursor>0) cursor=-1 * (SNum-ClosedSongNumber-1);
-		if (cursor<-1 * (SNum-ClosedSongNumber-1)) cursor=0;
+		if (cursor>0) cursor=-1 * (SNum+GenreCount-ClosedSongNumber-1);
+		if (cursor<-1 * (SNum+GenreCount-ClosedSongNumber-1)) cursor=0;
 	}
 	else {
 		if (cursor>0) cursor=-1 * (SongCount+GenreCount-ClosedSongNumber-1);
