@@ -58,19 +58,20 @@ constexpr double clocktime=1120379.0/67027964.0;
 enum NOTES_KND {
 
 	NOTES_REST = 0,		//休符
-	NOTES_DON,		//ドン
+	NOTES_DON,			//ドン
 	NOTES_KATSU,		//カツ
 	NOTES_BIGDON,		//ドン(大)
 	NOTES_BIGKATSU,		//カツ(大)
 	NOTES_PURPLE,		//カドン(OpenTaiko)
-	NOTES_ROLL,		//連打開始
+	NOTES_BOMB,			//爆弾音符
+	NOTES_ADLIB,		//Adlib
+	NOTES_ROLL,			//連打開始
 	NOTES_BIGROLL,		//連打(大)開始
 	NOTES_BALLOON,		//風船開始
 	NOTES_ROLLEND,		//連打終了
 	NOTES_POTATO,		//お芋音符開始
 	NOTES_BIGROLLEND,	//大連打終了
 	NOTES_BALLOONEND,	//風船終了
-	NOTES_BOMB,		//爆弾音符
 	NOTES_TIMEBOMB,		//時爆弾音符(OpenTaiko)
 	NOTES_DENDEN,		//でんでん音符開始
 	NOTES_PTTBORDER,	//お芋音符の5000点ボーダー
