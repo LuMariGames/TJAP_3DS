@@ -92,7 +92,6 @@ bool load_tja_head(int course,LIST_T Song){
 	Current_Header.style=1;
 	Current_Header.life=-1;
 	Current_Header.total=-1;
-	Current_Header.gamemode=0;
 	Current_Header.bg=(char*)"bg.png";
 	Current_Header.isHBS=false;
 	//Current_Header.demostart=0;
@@ -482,16 +481,6 @@ bool load_tja_head(int course,LIST_T Song){
 					strlcpy(temp,buf+5,strlen(buf)-6);
 					Current_Header.life=atoi(temp);
 					gaugelife=Current_Header.life;
-				}
-				delete[] temp;
-				continue;
-			}
-
-			if(strstr(buf,"GAME:")==buf){ //ゲームモードを指定するタグ、ドンキーコンガにも出来る
-				if(buf[5]!='\n' && buf[5]!='\r'){
-					strlcpy(temp,buf+5,strlen(buf)-6);
-					if(strcmp(temp,"Donkey")==0||strcmp(temp,"DONKEY")==0||strcmp(temp,"donkey")==0)Current_Header.gamemode=3;	//文字表記
-					else Current_Header.gamemode=0;
 				}
 				delete[] temp;
 				continue;
