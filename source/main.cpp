@@ -875,23 +875,7 @@ int main(){
 
 				if ((key&KEY_TOUCH ||
 					pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)>20.0)&&
-					(touch_x-160)*(touch_x-160)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==0&&touch_cnt<2){
-					++isDon;
-					tch_cnt = 6;
-					memtch_x = touch_x,memtch_y = touch_y;
-					++touch_cnt;
-				}
-				else if ((key&KEY_TOUCH ||
-					pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)>20.0)&&
-					(touch_x-20)*(touch_x-20)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==3&&touch_cnt<2){
-					++isDon;
-					tch_cnt = 6;
-					memtch_x = touch_x,memtch_y = touch_y;
-					++touch_cnt;
-				}
-				else if ((key&KEY_TOUCH ||
-					pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)>20.0)&&
-					(touch_x-300)*(touch_x-300)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==3&&touch_cnt<2){
+					(touch_x-160)*(touch_x-160)+(touch_y-135)*(touch_y-135)<= 105*105&&touch_cnt<2){
 					++isDon;
 					tch_cnt = 6;
 					memtch_x = touch_x,memtch_y = touch_y;
@@ -910,31 +894,15 @@ int main(){
 				touch_x = 0,touch_y = 0,touch_cnt = 0,PreTouch_x = 0,PreTouch_y = 0;
 			}
 			button_game(&isDon,&isKatsu,Option,key);
-			switch(TJA_Header.gamemode){
-			case 0:	//taiko
-				if (isKatsu>0){
-					katsu_cnt = 30;
-					don_cnt = 0;
-					play_sound(SOUND_KATSU);		//カツ
-				}
-				if (isDon>0){
-					katsu_cnt = 0;
-					don_cnt = 30;
-					play_sound(SOUND_DON);		//ドン
-				}
-				break;
-			case 3:	//konga
-				if (isKatsu>0){
-					katsu_cnt = 30;
-					don_cnt = 0;
-					play_sound(SOUND_CLAP);		//カツ
-				}
-				if (isDon>0){
-					katsu_cnt = 0;
-					don_cnt = 30;
-					play_sound(SOUND_KONGA);		//ドン
-				}
-				break;
+			if (isKatsu>0){
+				katsu_cnt = 30;
+				don_cnt = 0;
+				play_sound(SOUND_KATSU);		//カツ
+			}
+			if (isDon>0){
+				katsu_cnt = 0;
+				don_cnt = 30;
+				play_sound(SOUND_DON);		//ドン
 			}
 
 			//下画面
@@ -942,19 +910,8 @@ int main(){
 			else C2D_TargetClear(bottom,C2D_Color32(0xFF,0xE7,0x8C,0xFF));
 			C3D_FrameDrawOn(bottom);
 			C2D_SceneTarget(bottom);
-			switch(TJA_Header.gamemode){
-			case 0:	//taiko
-				C2D_DrawImage(sprites[SPRITE_BOTTOM].image,&sprites[SPRITE_BOTTOM].params,NULL);
-				if (don_cnt>0)C2D_DrawEllipseSolid(55,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-				break;
-			case 3:	//konga
-				C2D_DrawImage(sprites[SPRITE_BOTTOM_2].image,&sprites[SPRITE_BOTTOM_2].params,NULL);
-				if (don_cnt>0){
-					C2D_DrawEllipseSolid(-85,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-					C2D_DrawEllipseSolid(195,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-				}
-				break;
-			}
+			C2D_DrawImage(sprites[SPRITE_BOTTOM].image,&sprites[SPRITE_BOTTOM].params,NULL);
+			if (don_cnt>0)C2D_DrawEllipseSolid(55,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
 
 			//タッチエフェクト
 			if (tch_cnt>0){
@@ -975,22 +932,6 @@ int main(){
 					if ((key&KEY_TOUCH || 
 						pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)> 20.0)&&
 						(touch_x-160)*(touch_x-160)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==0&&touch_cnt<2){
-						++isDon;
-						tch_cnt = 6;
-						memtch_x = touch_x,memtch_y = touch_y;
-						++touch_cnt;
-					}
-					else if ((key&KEY_TOUCH ||
-						pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)>20.0)&&
-						(touch_x-20)*(touch_x-20)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==3&&touch_cnt<2){
-						++isDon;
-						tch_cnt = 6;
-						memtch_x = touch_x,memtch_y = touch_y;
-						++touch_cnt;
-					}
-					else if ((key&KEY_TOUCH ||
-						pow((touch_x-PreTouch_x)*(touch_x-PreTouch_x)+(touch_y-PreTouch_y)*(touch_y-PreTouch_y),0.5)>20.0)&&
-						(touch_x-300)*(touch_x-300)+(touch_y-135)*(touch_y-135)<= 105*105&&TJA_Header.gamemode==3&&touch_cnt<2){
 						++isDon;
 						tch_cnt = 6;
 						memtch_x = touch_x,memtch_y = touch_y;
@@ -1019,31 +960,15 @@ int main(){
 					}
 				}
 
-				switch(TJA_Header.gamemode){
-				case 0:	//taiko
-					if (isKatsu>0){
-						katsu_cnt = 30;
-						don_cnt = 0;
-						play_sound(SOUND_KATSU);		//カツ
-					}
-					if (isDon>0){
-						katsu_cnt = 0;
-						don_cnt = 30;
-						play_sound(SOUND_DON);		//ドン
-					}
-					break;
-				case 3:	//konga
-					if (isKatsu>0){
-						katsu_cnt = 30;
-						don_cnt = 0;
-						play_sound(SOUND_CLAP);		//カツ
-					}
-					if (isDon>0){
-						katsu_cnt = 0;
-						don_cnt = 30;
-						play_sound(SOUND_KONGA);		//ドン
-					}
-					break;
+				if (isKatsu>0){
+					katsu_cnt = 30;
+					don_cnt = 0;
+					play_sound(SOUND_KATSU);		//カツ
+				}
+				if (isDon>0){
+					katsu_cnt = 0;
+					don_cnt = 30;
+					play_sound(SOUND_DON);		//ドン
 				}
 			}
 			C2D_DrawImage(sprites[SPRITE_TOP_2].image,&sprites[SPRITE_TOP_2].params,NULL);
@@ -1086,19 +1011,8 @@ int main(){
 			else C2D_TargetClear(bottom,C2D_Color32(0xFF,0xE7,0x8C,0xFF));
 			C3D_FrameDrawOn(bottom);
 			C2D_SceneTarget(bottom);
-			switch(TJA_Header.gamemode){
-			case 0:	//taiko
-				C2D_DrawImage(sprites[SPRITE_BOTTOM].image,&sprites[SPRITE_BOTTOM].params,NULL);
-				if (don_cnt>0)C2D_DrawEllipseSolid(55,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-				break;
-			case 3:	//konga
-				C2D_DrawImage(sprites[SPRITE_BOTTOM_2].image,&sprites[SPRITE_BOTTOM_2].params,NULL);
-				if (don_cnt>0){
-					C2D_DrawEllipseSolid(-85,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-					C2D_DrawEllipseSolid(195,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
-				}
-				break;
-			}
+			C2D_DrawImage(sprites[SPRITE_BOTTOM].image,&sprites[SPRITE_BOTTOM].params,NULL);
+			if (don_cnt>0)C2D_DrawEllipseSolid(55,30,0,210,210,C2D_Color32(0xF7,0x4A,0x21,0x7F));
 
 			//タッチエフェクト
 			if (tch_cnt>0){
