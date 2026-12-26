@@ -1,5 +1,5 @@
 # TJAP_3DS(日本語)  
-TJAP_3DSは、[togetg](https://github.com/togetg)氏制作の[TJAPlayer for 3DS](https://github.com/togetg/TJAPlayer_for_3DS)のフォークです。  
+TJAP_3DSは、[togetg](https://github.com/togetg)氏制作の[TJAPlayer for 3DS](https://github.com/togetg/TJAPlayer_for_3DS)のv1.2.0をベースにしたフォークです。  
 とっくん や 固定スクロール 等の新オプションとスキンの変更、  
 そして太鼓タワー, 段位道場と大ボリュームに追加された個人改良のソフトです。  
 
@@ -29,7 +29,7 @@ DSシリーズからの襲来！「でんでん音符」('P'で呼び出し可�
 (ここに記載している情報以外は元作品とほぼ同じなので詳しくは元の[Readme](https://github.com/togetg/TJAPlayer_for_3DS/blob/master/README.md)をご確認下さい。)  
 
 # TJAP_3DS (English)
-TJAP_3DS is a fork of [TJAPlayer for 3DS](https://github.com/togetg/TJAPlayer_for_3DS) produced by [togetg](https://github.com/togetg)  
+TJAP_3DS is a fork based on v1.2.0 of [TJAPlayer for 3DS](https://github.com/togetg/TJAPlayer_for_3DS) created by [togetg](https://github.com/togetg).  
 New options such as Tokkun and fixed scroll and skin changes,  
 And it is a personally improved software added to the Taiko Tower, Dani Dojo and the large volume.  
 
