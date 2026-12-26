@@ -10,7 +10,7 @@ extern uint64_t Cdn[2][4];
 extern char *exam[4][4];
 bool isGOGO,goldcond=true;
 uint64_t combo,init,diff,DiffMul,scoremode,HitScore,ScoreDiff,courselife,
-TotalPerfectCount,TotalNiceCount,TotalBadCount,TotalScore,TotalRollCount,TotalBombCount,
+TotalPerfectCount,TotalNiceCount,TotalBadCount,TotalScore,TotalRollCount,TotalBombCount,TotalAdlibCount,
 BefTotalBadCount,BefTotalNiceCount,BefTotalPerfectCount,BefTotalScore,BefTotalRollCount,BefTotalCount,BefMaxComboCount,BefTotalGaugeCount,BefTotalBombCount,
 TotalCount,MaxComboCount,CurrentPerfectCount,CurrentNiceCount,CurrentBadCount,
 CurrentTotalRollCount,CurrentRollCount,CurrentScore,CurrentDaiNotes;
@@ -45,7 +45,7 @@ void init_score(){
 	CurrentScore=0; TotalScore=0;
 	CurrentRollCount=0; CurrentTotalRollCount=0;
 	TotalRollCount=0; TotalPerfectCount=0; TotalNiceCount=0;
-	TotalBadCount=0; TotalBombCount=0;
+	TotalBadCount=0; TotalBombCount=0; TotalAdlibCount=0;
 	CurrentPerfectCount=0; CurrentNiceCount=0; CurrentBadCount=0;
 	Precision=0; CurrentPrecision=0; CurrentBalloonCount=0;
 	CurrentDaiNotes=0; MaxComboCount=0;
@@ -250,6 +250,10 @@ void update_score(int knd){
 		combo=0;
 		Gauge.score-=Gauge.bad;
 		++TotalBombCount;
+		break;
+
+	case ADLIB:
+		++TotalAdlibCount;
 		break;
 	}
 	//}
