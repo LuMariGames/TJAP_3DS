@@ -1167,7 +1167,7 @@ void load_tja_notes(int course,LIST_T Song){
 			case COMMAND_EXAMb:
 			case COMMAND_EXAMc:
 			case COMMAND_EXAMd:
-				if(NextSongCount>=1){Measure[i].judge_time=Measure[i].pop_time-2.52397982728522*Option.musicspeed; break;}
+				if(NextSongCount>=1){Measure[i].judge_time=Measure[i].pop_time-7.020341241455581*Option.musicspeed; break;}
 			case COMMAND_JPOSSCROLL:
 			case COMMAND_SECTION:
 			case COMMAND_GOGOSTART:
