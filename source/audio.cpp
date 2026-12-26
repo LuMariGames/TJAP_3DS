@@ -9,7 +9,7 @@
 #define AUDIO_BUFFER_SIZE 4096
 #define STACKSIZE (4 * 1024)
 #define SOUND_NUMBER 5
-#define SNUM 67
+#define SNUM 68
 
 typedef struct {
 	float rate;
@@ -258,6 +258,7 @@ void load_combo() {
 		"romfs:/combo/mekaover.ogg",
 		"romfs:/combo/fullcombo.ogg",
 		"romfs:/combo/fullmeka.ogg",
+		"romfs:/section.ogg",
 	};
 
 	for (int i = SOUND_NUMBER; i < SNUM; ++i) {
