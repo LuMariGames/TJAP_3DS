@@ -455,6 +455,7 @@ void notes_main(int isDon,int isKatsu,char (&tja_notes)[MEASURE_MAX][NOTES_MEASU
 					}
 					change_time(TIME_NOTES,Measure[i].judge_time-CurrentTimeNotes);
 					restart_time(TIME_NOTES);
+					play_sound(SOUND_SECTION);
 					break;
 				}
 				case COMMAND_JPOSSCROLL: {
