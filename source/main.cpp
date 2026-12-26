@@ -1270,7 +1270,7 @@ void play_songs(char* ptr) {
 		scene_state = SCENE_RESULT;
 		return;
 	}
-	playcnt=cnt+150;
+	playcnt=cnt+420;
 	char wavepath[256],abs_path[512];
 	strlcpy(wavepath,ptr,sizeof(wavepath));
 	snprintf(abs_path,sizeof(abs_path),"%s/%s",SelectedSong.path,wavepath);
