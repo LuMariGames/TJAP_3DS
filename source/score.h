@@ -18,6 +18,7 @@ enum Judge_Knd {
 	BALLOON,
 	BALLOON_BREAK,
 	BOMB,
+	ADLIB,
 };
 
 float get_conditions(int n);
