@@ -716,9 +716,13 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 					play_sound(SOUND_KATSU);
 					make_judge(PERFECT,CurrentTimeNotes);
 					break;
+				case NOTES_ADLIB:
+					play_sound(SOUND_DON);
+					break;
 				}
 				if(Notes[i].knd==NOTES_BIGDON||Notes[i].knd==NOTES_BIGKATSU)update_score(SPECIAL_PERFECT);
 				else if(Notes[i].knd==NOTES_DON||Notes[i].knd==NOTES_KATSU||Notes[i].knd==NOTES_PURPLE)update_score(PERFECT);
+				else if(Notes[i].knd==NOTES_ADLIB)update_score(ADLIB);
 				delete_notes(i);
 			}
 		}
@@ -802,25 +806,21 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 				}
 			}
 	
-			bool isBig,isBomb,isPurple;
-			if((isDon>sd&&Notes[CurrentJudgeNotes[0]].knd==NOTES_BIGDON)||(isKatsu>sk&&Notes[CurrentJudgeNotes[1]].knd==NOTES_BIGKATSU))isBig=true;
-			else isBig=false;
-			if((isDon>sd&&Notes[CurrentJudgeNotes[0]].knd==NOTES_BOMB)||(isKatsu>sk&&Notes[CurrentJudgeNotes[1]].knd==NOTES_BOMB))isBomb=true;
-			else isBomb=false;
+			bool isPurple;
 			if(Notes[CurrentJudgeNotes[0]].knd==NOTES_PURPLE&&Notes[CurrentJudgeNotes[0]].knd==Notes[CurrentJudgeNotes[1]].knd)isPurple=true;
 			else {isPurple=false;KaDon=0;}
 	
 			if(KaDon!=1&&isDon>sd&&CurrentJudgeNotes[0]!=-1){	//ドン
 	
 				if(isPurple&&KaDon!=2&&CurrentJudgeNotesLag[0]<=Option.judge_range_bad)KaDon=1;
-				else if(isBomb&&CurrentJudgeNotesLag[0]<=Option.judge_range_bad){
+				else if(Notes[CurrentJudgeNotes[0]].knd==NOTES_BOMB&&CurrentJudgeNotesLag[0]<=Option.judge_range_bad){
 					delete_notes(CurrentJudgeNotes[0]);
 					update_score(BOMB);
 					KaDon=0;
 				}
 				else if(CurrentJudgeNotesLag[0]<=Option.judge_range_perfect){			//良
 					delete_notes(CurrentJudgeNotes[0]);
-					if(isBig){
+					if(Notes[CurrentJudgeNotes[0]].knd==NOTES_BIGDON){
 						make_judge(SPECIAL_PERFECT,CurrentTimeNotes);
 						update_score(SPECIAL_PERFECT);
 					}
@@ -832,7 +832,7 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 				}
 				else if(CurrentJudgeNotesLag[0]<=Option.judge_range_nice){	//可
 					delete_notes(CurrentJudgeNotes[0]);
-					if(isBig){
+					if(Notes[CurrentJudgeNotes[0]].knd==NOTES_BIGDON){
 						make_judge(SPECIAL_NICE,CurrentTimeNotes);
 						update_score(SPECIAL_NICE);
 					}
@@ -856,14 +856,14 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 			if(KaDon!=2&&isKatsu>sk&&CurrentJudgeNotes[1]!=-1){	//カツ
 
 				if(isPurple&&KaDon!=1&&CurrentJudgeNotesLag[1]<=Option.judge_range_bad)KaDon=2;
-				else if(isBomb&&CurrentJudgeNotesLag[1]<=Option.judge_range_bad){
+				else if(Notes[CurrentJudgeNotes[1]].knd==NOTES_BOMB&&CurrentJudgeNotesLag[1]<=Option.judge_range_bad){
 					delete_notes(CurrentJudgeNotes[1]);
 					update_score(BOMB);
 					KaDon=0;
 				}
 				else if(CurrentJudgeNotesLag[1]<=Option.judge_range_perfect){			//良
 					delete_notes(CurrentJudgeNotes[1]);
-					if(isBig){
+					if(Notes[CurrentJudgeNotes[1]].knd==NOTES_BIGKATSU){
 						make_judge(SPECIAL_PERFECT,CurrentTimeNotes);
 						update_score(SPECIAL_PERFECT);
 					}
@@ -875,7 +875,7 @@ inline void notes_judge(const float CurrentTimeNotes,int isDon,int isKatsu,int c
 				}
 				else if(CurrentJudgeNotesLag[1]<=Option.judge_range_nice){	//可
 					delete_notes(CurrentJudgeNotes[1]);
-					if(isBig){
+					if(Notes[CurrentJudgeNotes[1]].knd==NOTES_BIGKATSU){
 						make_judge(SPECIAL_NICE,CurrentTimeNotes);
 						update_score(SPECIAL_NICE);
 					}
@@ -1063,6 +1063,7 @@ void notes_calc(int isDon,int isKatsu,double bpm,double CurrentTimeNotes,int cnt
 				break;
 			case NOTES_BOMB:
 			case NOTES_REST:
+			case NOTES_ADLIB:
 				if(currentTime-Notes[i].judge_time>(Option.judge_range_bad)&&!Notes[i].isThrough){
 					Notes[i].isThrough=true;
 				}
@@ -1303,6 +1304,7 @@ int ctoi(char c){
 	case '9':return NOTES_POTATO;
 	case 'C':return NOTES_BOMB;
 	case 'D':return NOTES_TIMEBOMB;
+	case 'F':return NOTES_ADLIB;
 	case 'G':return NOTES_PURPLE;
 	case 'P':return NOTES_DENDEN;
 	default:return 0;
