@@ -45,11 +45,11 @@ VERSION_MAJOR			:= 3
 VERSION_MINOR			:= 0
 VERSION_MICRO			:= 0
 APP_VER					:= $(shell expr $(VERSION_MAJOR) \* 1024 + $(VERSION_MINOR) \* 16 + $(VERSION_MICRO))
-APP_TITLE				:= TJAPlayer for 3DS
+APP_TITLE				:= TJAP_3DS
 APP_DESCRIPTION			:= Forked LuMariGames
 APP_AUTHOR				:= Togetoge
 PRODUCT_CODE			:= CTR-HB-TJAP
-UNIQUE_ID				:= 0x87655
+UNIQUE_ID				:= 0xB7655
 
 BANNER_AUDIO			:= resource/banner.wav
 BANNER_IMAGE			:= resource/banner.cgfx
