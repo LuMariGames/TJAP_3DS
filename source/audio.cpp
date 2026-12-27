@@ -14,6 +14,7 @@
 #define THREAD_STACK    (64 * 1024)
 
 static bool g_dsp_ok = false;
+bool New=false;
 
 // ---------------------------------------------------------------- デコーダ(Ogg Vorbis / MP3 / WAV / AIFF / FLAC)
 // TJAPlayer3(BASS)が読める ogg / mp3 / wav に加え、aiff と flac も読める。形式は拡張子ではなく中身で判別する
@@ -534,6 +535,7 @@ bool se_loaded(int id) {
 
 bool audio_init(bool external_se) {
 
+	PTMSYSM_CheckNew3DS(&New);
 	svcGetThreadPriority(&g_main_prio, CUR_THREAD_HANDLE);
 	g_dsp_ok = R_SUCCEEDED(ndspInit());
 	if (!g_dsp_ok) return false;
@@ -777,8 +779,10 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 
 	// メインより少し高く。ただしスレッド内では必ず休む(裏のスレッドから開いても同じ優先度にする)
 	s32 prio = g_main_prio;
+	int core_id = -2;
 	if (prio > 0x19) prio -= 1;
-	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, -2, false);
+	if (New) core_id = 2;
+	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, core_id, false);
 	if (m.thread == NULL) {
 		music_close();
 		return MUSIC_NOT_OGG;
