@@ -31,7 +31,7 @@ include $(DEVKITARM)/3ds_rules
 #     - icon.png
 #     - <libctru folder>/default_icon.png
 #---------------------------------------------------------------------------------
-TARGET		:=	TJAPlayer_for_3DS
+TARGET		:=	TJAP_3DS
 BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data
@@ -41,15 +41,15 @@ ROMFS		:=	romfs
 GFXBUILD	:=	$(ROMFS)/gfx
 #---------------------------------------------------------------------------------
 # バージョンはここだけで決める(アプリ内の表示 VERSION と、CIA の APP_VER の両方をここから作る)
-VERSION_MAJOR			:= 2
+VERSION_MAJOR			:= 3
 VERSION_MINOR			:= 0
 VERSION_MICRO			:= 0
 APP_VER					:= $(shell expr $(VERSION_MAJOR) \* 1024 + $(VERSION_MINOR) \* 16 + $(VERSION_MICRO))
-APP_TITLE				:= TJAPlayer for 3DS 2
-APP_DESCRIPTION			:= Play taiko charts (TJA, etc.) on 3DS
+APP_TITLE				:= TJAPlayer for 3DS
+APP_DESCRIPTION			:= Forked LuMariGames
 APP_AUTHOR				:= Togetoge
-PRODUCT_CODE			:= CTR-HB-TJAP2
-UNIQUE_ID				:= 0x876C0
+PRODUCT_CODE			:= CTR-HB-TJAP
+UNIQUE_ID				:= 0x87655
 
 BANNER_AUDIO			:= resource/banner.wav
 BANNER_IMAGE			:= resource/banner.cgfx
@@ -223,7 +223,7 @@ endif
 .PHONY: all clean 3dsx cia
 
 #---------------------------------------------------------------------------------
-MAKEROM      ?= makerom
+MAKEROM      ?= resource/makerom
 MAKEROM_ARGS := -elf "$(OUTPUT).elf" -rsf "$(RSF_PATH)" -banner "$(BUILD)/banner.bnr" -icon "$(BUILD)/icon.icn" -DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(PRODUCT_CODE)" -DAPP_UNIQUE_ID="$(UNIQUE_ID)"
 
 ifneq ($(strip $(LOGO)),)
@@ -233,7 +233,7 @@ ifneq ($(strip $(ROMFS)),)
 	MAKEROM_ARGS	+=	 -DAPP_ROMFS="$(ROMFS)"
 endif
 
-BANNERTOOL   ?= bannertool
+BANNERTOOL   ?= resource/bannertool
 
 ifeq ($(suffix $(BANNER_IMAGE)),.cgfx)
 	BANNER_IMAGE_ARG := -ci
