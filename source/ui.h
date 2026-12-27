@@ -21,7 +21,7 @@ int ui_course_color(int course);
 
 void ui_background(float w, float h);
 // 上部のバー。title は左、right は右に表示
-#define APP_NAME "TJAPlayer for 3DS 2"
+#define APP_NAME "TJAP_3DS"
 float ui_app_name(float x, float y, float size, int align = 0);	// アプリ名(「2」だけ水色)。戻り値は幅
 void ui_header(float w, const char* title, const char* right);	// title が NULL ならアプリ名
 // 下部のバー
