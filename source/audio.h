@@ -20,7 +20,7 @@ enum SOUND_KND {
 };
 
 // DSPの初期化と効果音の読み込み。DSPが使えない場合 false (以降の音声関数は何もしない)
-#define SE_THEME_DIR "sdmc:/tjafiles/theme2/se/"
+#define SE_THEME_DIR "sdmc:/tjafiles/theme/se/"
 bool audio_init(bool external_se = false);
 // 効果音の差し替え(sdmc:/tjafiles/theme2/se/。ドン・カツは対象外)を切り替えて読み直す
 void audio_reload_se(bool external_se);
