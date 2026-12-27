@@ -14,7 +14,6 @@ AC15からのモード、条件を達成しないとノルマ失敗！？「段�
 ### 技術的な部分  
 右から来る常識を覆す「マイナススクロール」  
 見た目を自由に変更！「カスタムスキン」  
-v1.5.3からはバッファサイズを撤廃し、より高音質で楽しめる様に！  
 
 ### 新しく増えた音符達  
 そこは叩いちゃダメ！「爆弾音符」('C'で呼び出し可能)  
@@ -40,7 +39,6 @@ Mode from AC15, if you don't achieve the conditions, the quota will fail!? " Dan
 ### Technical part
 "Negative scroll" that overturns the common sense coming from the right  
 Feel free to change the appearance! "Custom skin"  
-Starting with v1.5.3, the buffer size has been eliminated, allowing you to enjoy higher quality music!  
 
 ### Newly added notes  
 Don't hit it there! "Bomb Note" (Summoned with 'C')Don't hit it there! "Bomb Note" (Summoned with 'C')  
