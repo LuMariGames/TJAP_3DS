@@ -19,16 +19,18 @@ static int cnt[TIME_NUM];
 int msec[TIME_NUM][4],sec[TIME_NUM],isStop[TIME_NUM];
 double PreTime[TIME_NUM],Time[TIME_NUM],CurrentTime[TIME_NUM],IniVorbisTime[TIME_NUM],OffTime[TIME_NUM];
 
+static inline double sys_time() {
+	return (double)svcGetSystemTick() / (double)SYSCLOCK_ARM11;
+}
+
 double get_current_time(int id) {
 
-
-	clock_gettime(CLOCK_MONOTONIC,&tv);
 	if (isStop[id] != 1) {
 
-		if (cnt[id] != 0) Time[id] += tv.tv_sec + tv.tv_nsec * 0.000000001 - OffTime[id];
+		if (cnt[id] != 0) Time[id] += sys_time() - OffTime[id];
 		++cnt[id];
 	}
-	OffTime[id] = tv.tv_sec + tv.tv_nsec * 0.000000001;
+	OffTime[id] = sys_time();
 	//snprintf(get_buffer(),BUFFER_SIZE,"t:%.1f",Time[id]);
 	//draw_debug(0,id*10,get_buffer());
 	return Time[id] * mspeed();
