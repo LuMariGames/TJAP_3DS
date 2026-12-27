@@ -638,7 +638,7 @@ static void calc_base_score() {
 			}
 			diff_cnt += d * gm * special;
 		}
-		else if (n.type == NOTE_BALLOON || n.type == NOTE_KUSUDAMA) {	// 導火線は割らない前提の音符なので引かない
+		else if (n.type == NOTE_BALLOON || n.type == NOTE_DENDEN || n.type == NOTE_KUSUDAMA) {	// 導火線は割らない前提の音符なので引かない
 			ceiling -= (int)((n.balloon_need * 300 + 5000) * gm);
 		}
 		else if (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) {
@@ -1445,7 +1445,7 @@ static void balloon_hit(Note& n) {
 		add_score(J_BALLOON_BREAK);
 		spawn_flyer(false, true);
 		se_play(SOUND_BALLOONBREAK);
-		if (n.type != NOTE_FUSE) g_balloon_break_frames = 40;	// 導火線は割れた風船の絵を出さない(音だけ)
+		if (n.type == NOTE_DENDEN || n.type != NOTE_FUSE) g_balloon_break_frames = 40;	// 導火線は割れた風船の絵を出さない(音だけ)
 		if (n.type == NOTE_BALLOON) don_shot("balloon_ok");
 		g_cur_balloon = 0;
 	}
@@ -1648,7 +1648,7 @@ static void update_notes(double t, int don, int katsu) {
 			n.state = NS_DONE;
 			if (is_balloon(n.type)) g_cur_balloon = 0;
 			if (n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
-			if (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
+			if (n.type == NOTE_DENDEN || n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
 			if (n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
 		}
 	}
@@ -3859,7 +3859,10 @@ static void draw_note(const Note& n, double t) {
 	case NOTE_KATSU: draw_sprite(fr == 2 ? SPRITE_KATSU_EX : af ? SPRITE_KATSU_ANIM : SPRITE_KATSU, x, y); break;
 	case NOTE_BIG_DON: draw_sprite(af ? SPRITE_BIG_DON_ANIM : SPRITE_BIG_DON, x, y); break;
 	case NOTE_BIG_KATSU: draw_sprite(af ? SPRITE_BIG_KATSU_ANIM : SPRITE_BIG_KATSU, x, y); break;
-	case NOTE_DENDEN: draw_sprite(af ? SPRITE_DENDEN_ANIM : SPRITE_DENDEN, x, y); break;
+	case NOTE_DENDEN:
+		if (t >= n.time && t < n.end_time) { x = g_jx; y = g_jy; }	// 判定枠で止まる
+		draw_sprite(af ? SPRITE_DENDEN_ANIM : SPRITE_DENDEN, x, y);
+		break;
 	case NOTE_ROLL:
 	case NOTE_BIG_ROLL: {
 		bool big = n.type == NOTE_BIG_ROLL;
@@ -4471,7 +4474,7 @@ static void don_state(double t, int* anim, int* frame) {
 		const Note& n = c.notes[i];
 		if (n.time > t) break;
 		if (n.state != NS_PENDING || !visible_branch(n.branch) || t >= n.end_time) continue;
-		if (n.type == NOTE_BALLOON) { if (n.hits > 0) bal = &n; break; }	// 叩き始めるまでは下りてこない(原作)
+		if (n.type == NOTE_DENDEN || n.type == NOTE_BALLOON) { if (n.hits > 0) bal = &n; break; }	// 叩き始めるまでは下りてこない(原作)
 		if (n.type == NOTE_KUSUDAMA) { kusu = true; break; }
 	}
 	g_don_balloon = NULL;
