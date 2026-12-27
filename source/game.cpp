@@ -1683,9 +1683,15 @@ static void update_notes(double t, int don, int katsu) {
 			}
 			else next = n.time + AUTO_ROLL_INTERVAL * n.hits;
 			if (t >= next || (n.hits == 0 && t >= n.time)) {
-				se_play((DorK != 2) ? SOUND_DON : SOUND_KATSU);
 				lane_flash(1);
-				roll_hit(n, DorK);
+				if (n.type == NOTE_DENDEN) {
+					se_play((DorK != 2) ? SOUND_DON : SOUND_KATSU);
+					roll_hit(n, (DorK != 2) ? 1 : 2);
+				}
+				else {
+					se_play(SOUND_DON);
+					roll_hit(n, 1);
+				}
 			}
 			break;
 		}
