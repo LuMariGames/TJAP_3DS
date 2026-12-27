@@ -55,7 +55,7 @@ enum NOTE_TYPE {
 
 // 連打の仲間(8 で終わるもの)
 static inline bool note_is_roll(int t) {
-	return t == NOTE_ROLL || t == NOTE_BIG_ROLL || t == NOTE_BALLOON || t == NOTE_KUSUDAMA || t == NOTE_FUSE;
+	return t == NOTE_ROLL || t == NOTE_BIG_ROLL || t == NOTE_DENDEN || t == NOTE_BALLOON || t == NOTE_KUSUDAMA || t == NOTE_FUSE;
 }
 
 enum BRANCH_KND {
@@ -124,6 +124,7 @@ enum SENOTE_KND {
 	SENOTE_KADON,		// カドン(紫音符)
 	SENOTE_FUSE,		// 時爆弾(導火線連打。OpenTaiko の Fuseroll)
 	SENOTE_BOMB,		// 爆弾(OpenTaiko の Bomb)
+	SENOTE_DENDEN,		// でんでん
 	SENOTE_NUM,
 };
 
