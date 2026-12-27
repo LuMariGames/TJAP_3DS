@@ -90,7 +90,6 @@ static void set_image(int i, const C2D_Image& im, const float* center) {
 	const float cy = center ? center[1] / im.subtex->height : own ? o.params.center.y / o.params.pos.h : 0.5f;
 	C2D_SpriteFromImage(&s, im);
 	C2D_SpriteSetCenter(&s, cx, cy);
-	C3D_TexSetFilter(&im.tex,GPU_LINEAR,GPU_LINEAR);
 }
 
 static bool fail(const std::string& name, const char* jp, const char* en) {
