@@ -30,8 +30,8 @@ float ui_app_name(float x, float y, float size, int align) {
 	text_size("2", size, &w2, &h);
 	if (align == ALIGN_CENTER) x -= w / 2;
 	else if (align == ALIGN_RIGHT) x -= w;
-	draw_text(x, y, size, UI_TEXT, "TJAPlayer for 3DS");
-	draw_text(x + w - w2, y, size, UI_TITLE2, "2");
+	draw_text(x, y, size, UI_TEXT, "TJAP_3DS");
+	draw_text(x + w - w2, y, size, UI_TITLE2, "(Fork)");
 	return w;
 }
 
