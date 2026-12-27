@@ -6,14 +6,10 @@ TJAP_3DSは、[togetg](https://github.com/togetg)氏制作の[TJAPlayer for 3DS]
 ## 新要素一覧  
 ### オプション  
 とっくん, かんぺき がある「とくしゅ」  
-見にくい譜面も見やすく出来る「はやさ(固定)」  
-オート時の連打を早く遅く出来る「連打速度」  
 
 ### コースモード  
 CS7のモード、不可を出さずにノルマクリアを目指せ！「太鼓タワー」  
 AC15からのモード、条件を達成しないとノルマ失敗！？「段位道場」  
-更に！TJAHandlerにある「エンドレス」モードの実装  
-指定された条件をこなしつつランダムで選ばれる曲達を連続クリアせよ！  
 
 ### 技術的な部分  
 右から来る常識を覆す「マイナススクロール」  
@@ -36,14 +32,10 @@ And it is a personally improved software added to the Taiko Tower, Dani Dojo and
 ## List of new elements
 ### Option
 Tokkun, "Tokushu" with perfect  
-"Speed (fixed)" that makes it easy to see even sheet music that is difficult to see  
-"Roll speed" that allows you to speed up and slow down the automatic time  
 
 ### Course mode
 CS7 mode, aim to clear the quota without making no! "Taiko Tower"  
 Mode from AC15, if you don't achieve the conditions, the quota will fail!? " Dan-i Dojo"  
-Moreover! Implementation of "Endless" mode in TJAHandler  
-Continuously clear randomly selected songs while completing the specified conditions!
 
 ### Technical part
 "Negative scroll" that overturns the common sense coming from the right  
@@ -83,6 +75,6 @@ An attack from the DS series! "Den-Den Note" (Summoned with 'P')
 |metadata|Supported?|Comment|
 |---|---|---|
 |`COURSE:0~6`, `LEVEL`, `TITLE`, `OFFSET`,<br>`SCOREINIT`, `SCOREDIFF`, `SCOREMODE`|✅||
-|`WAVE`, `BALLOON`, `SONGVOL`, `EXAM1~4`,<br>`STYLE`|✅|個別条件は非対応なので注意|
+|`WAVE`, `BALLOON`, `SONGVOL`, `EXAM1~4`,<br>`DEMOSTART`, `MAKER`, `STYLE`|✅||
 |`COURSE:7`|⚠️||
-|`DEMOSTART`, `SEVOL`, `MAKER`|❌|スルーされます|
+|`SEVOL`|❌|スルーされます|
