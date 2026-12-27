@@ -235,7 +235,7 @@ static inline bool is_hit_note(int type) {
 }
 
 static inline bool is_balloon(int type) {
-	return type == NOTE_BALLOON || type == NOTE_KUSUDAMA || type == NOTE_FUSE;
+	return type == NOTE_BALLOON || type == NOTE_DENDEN || type == NOTE_KUSUDAMA || type == NOTE_FUSE;
 }
 
 // 爆弾・アドリブ(叩いても叩かなくてもよい音符。数には入れない)

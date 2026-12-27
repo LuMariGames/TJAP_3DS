@@ -808,6 +808,7 @@ private:
 		case 'G': type = NOTE_KADON; break;
 		case 'H': type = NOTE_BIG_ROLL; break;	// OpenTaiko: 太鼓モードでは大連打
 		case 'I': type = NOTE_ROLL; break;		// OpenTaiko: 太鼓モードでは連打
+		case 'P': type = NOTE_DENDEN; break;
 		default: return;
 		}
 

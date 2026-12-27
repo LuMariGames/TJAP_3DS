@@ -24,7 +24,7 @@ static const NoteFile FILES[] = {
 	{ SPRITE_BALLOON_BODY, "balloon_body", -1 },
 	{ SPRITE_BALLOON_1, "balloon_1", -1 }, { SPRITE_BALLOON_2, "balloon_2", -1 }, { SPRITE_BALLOON_3, "balloon_3", -1 },
 	{ SPRITE_BALLOON_4, "balloon_4", -1 }, { SPRITE_BALLOON_5, "balloon_5", -1 }, { SPRITE_BALLOON_6, "balloon_6", -1 },
-	{ SPRITE_KUSU_NOTE, "kusu_note", -1 }, { SPRITE_BOMB, "bomb", -1 },
+	{ SPRITE_DENDEN, "denden", -1 }, { SPRITE_DENDEN_ANIM, "denden_anim", SPRITE_DENDEN }, { SPRITE_KUSU_NOTE, "kusu_note", -1 }, { SPRITE_BOMB, "bomb", -1 },
 	{ SPRITE_KADON, "kadon", -1 }, { SPRITE_KADON_ANIM, "kadon_anim", SPRITE_KADON },
 	{ SPRITE_FUSE, "fuse", -1 }, { SPRITE_FUSE_ANIM, "fuse_anim", SPRITE_FUSE }, { SPRITE_FUSE_INT, "fuse_int", -1 }, { SPRITE_FUSE_END, "fuse_end", -1 },
 	{ SPRITE_JUDGE_FACE_PERFECT, "judge_face_perfect", -1 }, { SPRITE_JUDGE_FACE_NICE, "judge_face_nice", -1 },
