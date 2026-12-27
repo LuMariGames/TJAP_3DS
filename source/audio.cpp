@@ -375,7 +375,7 @@ static SoundEffect g_se[SOUND_NUM];
 // エミュレータの遅れ対策で増やす場合は、ドン・カッを SE_MAX_VOICES にする(音が重なって鳴るようになる)
 static int se_voice_count(int id) {
 	(void)id;
-	return 1;
+	return SE_MAX_VOICES;
 }
 // チャンネルを割り当てる(曲のチャンネルは飛ばす)
 static void assign_se_channels() {
