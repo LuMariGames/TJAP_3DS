@@ -1444,8 +1444,8 @@ static void balloon_hit(Note& n) {
 		n.state = NS_HIT;
 		add_score(J_BALLOON_BREAK);
 		spawn_flyer(false, true);
-		se_play(SOUND_BALLOONBREAK);
-		if (n.type == NOTE_DENDEN || n.type != NOTE_FUSE) g_balloon_break_frames = 40;	// 導火線は割れた風船の絵を出さない(音だけ)
+		if (n.type != NOTE_DENDEN) se_play(SOUND_BALLOONBREAK); g_balloon_break_frames = 40;
+		else if (n.type != NOTE_FUSE) g_balloon_break_frames = 40;	// 導火線は割れた風船の絵を出さない(音だけ)
 		if (n.type == NOTE_BALLOON) don_shot("balloon_ok");
 		g_cur_balloon = 0;
 	}
@@ -1454,6 +1454,8 @@ static void balloon_hit(Note& n) {
 		g_cur_balloon = n.balloon_need - n.hits;
 	}
 }
+
+uint8_t DorK = 0;
 
 // 連打・風船を1打。処理したら true
 static bool roll_hit(Note& n, int color) {
@@ -1467,7 +1469,12 @@ static bool roll_hit(Note& n, int color) {
 		return true;
 	}
 	if (is_balloon(n.type)) {
-		if (color == 1) balloon_hit(n);	// 風船はドンのみ
+		if (n.type != NOTE_DENDEN && color == 1) balloon_hit(n);	// 風船はドンのみ
+		else if (n.type == NOTE_DENDEN && (color == DorK || (color != 0 && DorK == 0))) {
+			balloon_hit(n);
+			if (color == 1) DorK = 2;
+			else if (color == 2) DorK = 1;
+		}
 		return true;
 	}
 	return false;
@@ -1648,7 +1655,7 @@ static void update_notes(double t, int don, int katsu) {
 			n.state = NS_DONE;
 			if (is_balloon(n.type)) g_cur_balloon = 0;
 			if (n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
-			if (n.type == NOTE_DENDEN || n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
+			if (n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0)) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
 			if (n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
 		}
 	}
@@ -1676,9 +1683,9 @@ static void update_notes(double t, int don, int katsu) {
 			}
 			else next = n.time + AUTO_ROLL_INTERVAL * n.hits;
 			if (t >= next || (n.hits == 0 && t >= n.time)) {
-				se_play(SOUND_DON);
+				se_play((DorK != 2) ? SOUND_DON : SOUND_KATSU);
 				lane_flash(1);
-				roll_hit(n, 1);
+				roll_hit(n, DorK);
 			}
 			break;
 		}
