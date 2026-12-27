@@ -27,7 +27,7 @@ void ui_background(float w, float h) {
 float ui_app_name(float x, float y, float size, int align) {
 	float w, w2, h;
 	text_size(APP_NAME, size, &w, &h);
-	text_size("2", size, &w2, &h);
+	text_size("(Fork)", size, &w2, &h);
 	if (align == ALIGN_CENTER) x -= w / 2;
 	else if (align == ALIGN_RIGHT) x -= w;
 	draw_text(x, y, size, UI_TEXT, "TJAP_3DS");
