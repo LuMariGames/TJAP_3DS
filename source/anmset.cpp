@@ -369,10 +369,10 @@ void skin_list(const char* kind, const char* txt, std::vector<SkinEntry>& out, c
 		fclose(f);
 		out.push_back(make_skin("romfs:", rd, txt, kind));
 	}
-	std::string sd = std::string(TJA_ROOT_DIR "/theme2/") + kind + "/";
+	std::string sd = std::string(TJA_ROOT_DIR "/theme/default/") + kind + "/";
 	if (FILE* f = fopen((sd + txt).c_str(), "rb")) {	// フォルダに直接置いたスキン
 		fclose(f);
-		out.push_back(make_skin("sd:", sd, txt, std::string("theme2/") + kind));
+		out.push_back(make_skin("sd:", sd, txt, std::string("theme/default/") + kind));
 	}
 	list_dir(sd, "sd:", txt, out, alt1, alt2);
 }
