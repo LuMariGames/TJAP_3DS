@@ -1444,8 +1444,9 @@ static void balloon_hit(Note& n) {
 		n.state = NS_HIT;
 		add_score(J_BALLOON_BREAK);
 		spawn_flyer(false, true);
-		if (n.type != NOTE_DENDEN) {se_play(SOUND_BALLOONBREAK); g_balloon_break_frames = 40;}
+		if (n.type != NOTE_DENDEN) se_play(SOUND_BALLOONBREAK);
 		else if (n.type != NOTE_FUSE) g_balloon_break_frames = 40;	// 導火線は割れた風船の絵を出さない(音だけ)
+		if (n.type == NOTE_DENDEN) {g_balloon_break_frames = 0; se_play(SOUND_DENDENBREAK);}
 		if (n.type == NOTE_BALLOON) don_shot("balloon_ok");
 		g_cur_balloon = 0;
 	}
