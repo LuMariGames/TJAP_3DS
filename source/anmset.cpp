@@ -378,7 +378,7 @@ void skin_list(const char* kind, const char* txt, std::vector<SkinEntry>& out, c
 }
 
 void skin_log(const std::string& path, const std::string& error) {
-	if (FILE* f = fopen(TJA_ROOT_DIR "/theme2/skin_log.txt", "wb")) {
+	if (FILE* f = fopen(TJA_ROOT_DIR "/theme/default/skin_log.txt", "wb")) {
 		fprintf(f, "%s\n%s\n", path.c_str(), error.c_str());
 		fclose(f);
 	}
