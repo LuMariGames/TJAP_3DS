@@ -3930,7 +3930,7 @@ static void senote_init() {
 	if (g_senote_ready) return;
 	// OpenTaiko の SENotes_ja.png / SENotes_Extension_ja.png と同じ文字
 	static const char* const label[SENOTE_NUM] = {
-		"ドン", "ド", "コ", "カッ", "カ", "ドン(大)", "カッ(大)", "連打", "連打(大)", "ふうせん", "くす玉", "カドン", "時爆弾", "爆弾",
+		"ドン", "ド", "コ", "カッ", "カ", "ドン(大)", "カッ(大)", "連打", "連打(大)", "ふうせん", "くす玉", "カドン", "時爆弾", "爆弾", "でん　　でん",
 	};
 	for (int i = 0; i < SENOTE_NUM; i++) g_senote_text[i] = text_cache_add(label[i]);
 	g_senote_roll_end = text_cache_add("っ!!");
