@@ -57,6 +57,15 @@ static bool load_sprites() {
 	C2D_SpriteSetCenterRaw(&g_sprites[SPRITE_BALLOON_4], 9, 45);
 	C2D_SpriteSetCenterRaw(&g_sprites[SPRITE_BALLOON_5], 9, 51);
 	C2D_SpriteSetCenterRaw(&g_sprites[SPRITE_BALLOON_6], 9, 59);
+	C3D_TexSetFilter(g_sprites[SPRITE_DON].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_KATSU].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_BIG_DON].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_BIG_KATSU].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_ROLL_START].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_BIG_ROLL_START].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_ROLL_END].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_BIG_ROLL_END].image.tex,GPU_LINEAR,GPU_LINEAR);
+	C3D_TexSetFilter(g_sprites[SPRITE_BOMB].image.tex,GPU_LINEAR,GPU_LINEAR);
 	return true;
 }
 
