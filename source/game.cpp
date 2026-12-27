@@ -3859,6 +3859,7 @@ static void draw_note(const Note& n, double t) {
 	case NOTE_KATSU: draw_sprite(fr == 2 ? SPRITE_KATSU_EX : af ? SPRITE_KATSU_ANIM : SPRITE_KATSU, x, y); break;
 	case NOTE_BIG_DON: draw_sprite(af ? SPRITE_BIG_DON_ANIM : SPRITE_BIG_DON, x, y); break;
 	case NOTE_BIG_KATSU: draw_sprite(af ? SPRITE_BIG_KATSU_ANIM : SPRITE_BIG_KATSU, x, y); break;
+	case NOTE_DENDEN: draw_sprite(af ? SPRITE_DENDEN_ANIM : SPRITE_DENDEN, x, y); break;
 	case NOTE_ROLL:
 	case NOTE_BIG_ROLL: {
 		bool big = n.type == NOTE_BIG_ROLL;
