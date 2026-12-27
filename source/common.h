@@ -14,7 +14,7 @@
 #endif
 
 #define TJA_ROOT_DIR   "sdmc:/tjafiles"
-#define SETTING_FILE   TJA_ROOT_DIR "/TJAPlayerfor3ds2_setting.json"	// 設定とキャッシュは曲フォルダの中(無ければ起動時に作る)
+#define SETTING_FILE   TJA_ROOT_DIR "/TJAP_3DS_setting.json"	// 設定とキャッシュは曲フォルダの中(無ければ起動時に作る)
 #define CACHE_FILE     TJA_ROOT_DIR "/TJAPlayerfor3ds2_cache.txt"
 #define GENRE_FILE     "genre.json"
 
