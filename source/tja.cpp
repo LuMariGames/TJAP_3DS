@@ -885,7 +885,7 @@ private:
 		n.dir = (uint8_t)st.dir;
 		n.seg = (uint8_t)(seg < 255 ? seg : 255);
 		n.flags = st.doron ? NF_DORON : 0;
-		if (type == NOTE_BALLOON || type == NOTE_KUSUDAMA || type == NOTE_FUSE) n.balloon_need = (uint16_t)next_balloon();
+		if (type == NOTE_BALLOON || type == NOTE_DENDEN || type == NOTE_KUSUDAMA || type == NOTE_FUSE) n.balloon_need = (uint16_t)next_balloon();
 		if (type == NOTE_BOMB) n.senote = SENOTE_BOMB;		// OpenTaiko と同じく爆弾にも文字を出す
 		if (type == NOTE_ADLIB) n.senote = SENOTE_NUM;		// 見えない音符なので文字は出さない
 		chart.notes.push_back(n);
@@ -952,7 +952,7 @@ bool note_time_less(const Note& a, const Note& b) { return a.time < b.time; }
 static bool senote_target(int type) {
 	return type == NOTE_DON || type == NOTE_KATSU || type == NOTE_BIG_DON || type == NOTE_BIG_KATSU ||
 		type == NOTE_ROLL || type == NOTE_BIG_ROLL || type == NOTE_BALLOON || type == NOTE_KUSUDAMA ||
-		type == NOTE_FUSE || type == NOTE_KADON;
+		type == NOTE_FUSE || type == NOTE_KADON || type == NOTE_DENDEN;
 }
 
 static bool near_eq(double a, double b) { return fabs(a - b) < 0.01; }
@@ -967,7 +967,7 @@ static void senote_core(const std::vector<Note>& notes, const std::vector<int>& 
 		int t0 = notes[list[i]].type;
 		se[i] = t0 == NOTE_KATSU ? SENOTE_KATSU : t0 == NOTE_BIG_DON ? SENOTE_BIG_DON : t0 == NOTE_BIG_KATSU ? SENOTE_BIG_KATSU :
 			t0 == NOTE_ROLL ? SENOTE_ROLL : t0 == NOTE_BIG_ROLL ? SENOTE_BIG_ROLL : t0 == NOTE_BALLOON ? SENOTE_BALLOON :
-			t0 == NOTE_KUSUDAMA ? SENOTE_KUSUDAMA : t0 == NOTE_FUSE ? SENOTE_FUSE : t0 == NOTE_KADON ? SENOTE_KADON : SENOTE_DON;
+			t0 == NOTE_KUSUDAMA ? SENOTE_KUSUDAMA : t0 == NOTE_FUSE ? SENOTE_FUSE : t0 == NOTE_KADON ? SENOTE_KADON : t0 == NOTE_DENDEN ? SENOTE_DENDEN : SENOTE_DON;
 	}
 
 	for (int i = 0; i < n; i++) {
