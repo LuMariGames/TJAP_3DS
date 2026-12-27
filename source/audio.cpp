@@ -467,7 +467,7 @@ static void load_se_range(bool external, int from, int to) {
 		{ "romfs:/kusu_bad.ogg", "kusu_bad.ogg" }, { "romfs:/bomb.ogg", "bomb.ogg" }, { "romfs:/end_clear.ogg", "end_clear.ogg" },
 		{ "romfs:/end_fullcombo.ogg", "end_fullcombo.ogg" }, { "romfs:/end_failed.ogg", "end_failed.ogg" },
 		{ "romfs:/click.ogg", "click.ogg" },
-		{ NULL, "failed.ogg" }, { NULL, "dendenbreak.ogg" },
+		{ NULL, "failed.ogg" }, { "romfs:/dendenbreak.ogg", "dendenbreak.ogg" },
 	};
 	for (int i = from; i < to; i++) {
 		bool ok = false;
