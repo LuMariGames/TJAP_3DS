@@ -340,7 +340,7 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 		char* p = (char*)dst;
 		while (pos < want) {
 			size_t chunk = want - pos;
-			if (!New && chunk > 4096) chunk = 4096;
+			if (chunk > 4096) chunk = 4096;
 			long r = ov_read(&d.vf, p + pos, (int)chunk, &section);
 			if (r == 0) break;
 			if (r < 0) {		// 壊れたページ等は読み飛ばす
@@ -648,7 +648,7 @@ static bool fill_and_queue(int i) {
 }
 
 // 1回にデコードする量。バッファサイズを大きくしていても、まとめてデコードしてメインのスレッドを止めないように
-#define MUSIC_CHUNK_FRAMES 1024
+#define MUSIC_CHUNK_FRAMES 4096
 
 #ifdef TJA_SCANLOG
 int g_music_underruns = 0;
@@ -702,7 +702,7 @@ static void music_thread(void*) {
 				continue;
 			}
 		}
-		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
 	}
 }
 
