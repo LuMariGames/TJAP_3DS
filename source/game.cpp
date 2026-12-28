@@ -1635,7 +1635,7 @@ static void update_notes(double t, int don, int katsu) {
 				g_score_big = (n.type == NOTE_BIG_DON || n.type == NOTE_BIG_KATSU);
 				timed_judge(3, 0, n.time + bad);
 				dyn_apply(-0.05);
-				add_score(J_THROUGH);
+				if (!n.dummy) add_score(J_THROUGH);
 			}
 		}
 		else if (t >= n.end_time) {
