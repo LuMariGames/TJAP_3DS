@@ -535,7 +535,6 @@ bool se_loaded(int id) {
 
 bool audio_init(bool external_se) {
 
-	PTMSYSM_CheckNew3DS(&New);
 	svcGetThreadPriority(&g_main_prio, CUR_THREAD_HANDLE);
 	g_dsp_ok = R_SUCCEEDED(ndspInit());
 	if (!g_dsp_ok) return false;
@@ -699,11 +698,11 @@ static void music_thread(void*) {
 				int active = 0;
 				for (int k = 0; k < MUSIC_NBUF; k++)
 					if (m.wb[k].status == NDSP_WBUF_QUEUED || m.wb[k].status == NDSP_WBUF_PLAYING) active++;
-				svcSleepThread((active >= 2 ? 4 : 1) * 1000 * 1000LL);
+				svcSleepThread((active >= 2 ? 8 : 1) * 1000 * 1000LL);
 				continue;
 			}
 		}
-		else svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
 	}
 }
 
@@ -781,6 +780,7 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 	s32 prio = g_main_prio;
 	int core_id = -2;
 	if (prio > 0x19) prio -= 1;
+	PTMSYSM_CheckNew3DS(&New);
 	if (New) core_id = 2;
 	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, core_id, false);
 	if (m.thread == NULL) {
