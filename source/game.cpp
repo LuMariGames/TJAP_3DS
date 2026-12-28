@@ -1510,7 +1510,7 @@ static void on_hit(int color, double t) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		Note& n = c.notes[i];
 		if (n.time > t) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
+		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
 		if (roll_hit(n, color)) return;
 	}
 
@@ -1528,7 +1528,7 @@ static void on_hit(int color, double t) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		Note& n = c.notes[i];
 		if (n.time > t + bad) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch) || !is_hit_note(n.type)) continue;
+		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || !is_hit_note(n.type)) continue;
 		bool don = (n.type == NOTE_DON || n.type == NOTE_BIG_DON);
 		if (n.type != NOTE_KADON && don != (color == 1)) continue;	// カドンはどちらの色からでも叩き始められる
 		if (&n == g_kadon) continue;	// もう片方を待っている(同じ色では叩けない)
@@ -1563,7 +1563,7 @@ static void on_hit(int color, double t) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		Note& n = c.notes[i];
 		if (n.time > t + bad) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch) || !is_free_note(n.type)) continue;
+		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || !is_free_note(n.type)) continue;
 		if (fabs(t - n.time) > bad) continue;
 		if (fr == NULL || fabs(t - n.time) < fabs(t - fr->time)) fr = &n;
 	}
@@ -1607,7 +1607,7 @@ static void update_notes(double t, int don, int katsu) {
 		}
 		if (is_hit_note(n.type)) {
 #ifdef TJA_AUTOSTART
-			if (g_auto && g_dbg_bad_t >= 0 && !g_dbg_bad_done && n.time >= g_dbg_bad_t) {	// わざと見逃す
+			if (!n.dummy && g_auto && g_dbg_bad_t >= 0 && !g_dbg_bad_done && n.time >= g_dbg_bad_t) {	// わざと見逃す
 				if (t - n.time > bad) {
 					g_dbg_bad_done = true;
 					n.state = NS_MISSED;
@@ -1617,7 +1617,7 @@ static void update_notes(double t, int don, int katsu) {
 				continue;
 			}
 #endif
-			if (g_auto) {
+			if (!n.dummy && g_auto) {
 				n.state = NS_HIT;
 				use_note_score(n);
 				spawn_flyer_note(n.type);
@@ -1640,14 +1640,14 @@ static void update_notes(double t, int don, int katsu) {
 		}
 		else if (t >= n.end_time) {
 			// オート連打は終わりちょうどの 1 打も叩く(OpenTaiko と同じ。1 秒の連打なら 16 打)
-			if (g_auto && (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) && visible_branch(n.branch)
+			if (!n.dummy && g_auto && (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) && visible_branch(n.branch)
 				&& n.hits > 0 && n.time + AUTO_ROLL_INTERVAL * n.hits <= n.end_time + 1e-6) {
 				se_play(SOUND_DON);
 				roll_hit(n, 1);
 			}
 			// オートで、1 コマより短い風船・時爆弾は割る(OpenTaiko も 1/192 小節などの短い時爆弾は割り切る。
 			// 叩ける間が無いまま過ぎるので、残りをここでまとめて叩く)
-			if (g_auto && is_balloon(n.type) && visible_branch(n.branch) && n.end_time - n.time < 1.0 / 60.0) {
+			if (!n.dummy && g_auto && is_balloon(n.type) && visible_branch(n.branch) && n.end_time - n.time < 1.0 / 60.0) {
 				se_play(SOUND_DON);
 				lane_flash(1);
 				while (n.state == NS_PENDING && n.hits < n.balloon_need) roll_hit(n, 1);
@@ -1655,14 +1655,14 @@ static void update_notes(double t, int don, int katsu) {
 			}
 			n.state = NS_DONE;
 			if (is_balloon(n.type)) g_cur_balloon = 0;
-			if (n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
-			if (n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0)) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
-			if (n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
+			if (!n.dummy && n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
+			if (!n.dummy && n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0)) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
+			if (!n.dummy && n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
 		}
 	}
 
 	// オート連打(連打は1秒15打、風船・くす玉・導火線は1秒30打。OpenTaiko の既定 RollsPerSec / BalloonHitsPerSec と同じ)
-	if (g_auto) {
+	if (!n.dummy && g_auto) {
 		for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 			Note& n = c.notes[i];
 			if (n.time > t) break;
