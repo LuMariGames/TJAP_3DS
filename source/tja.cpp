@@ -261,6 +261,7 @@ struct ParseState {
 	double scroll_y;			// #SCROLL の虚数部
 	double measure;
 	bool barline;
+	bool dummy;
 	int dir;					// #DIRECTION
 	double appear, move;		// #SUDDEN
 	double hs_re, hs_im;		// OpenTaiko #HISPEED(複素数。SCROLL に掛ける)
@@ -350,6 +351,7 @@ public:
 		st.scroll_y = 0;
 		st.measure = 1.0;
 		st.barline = true;
+		st.dummy = false;
 		st.dir = 0;
 		st.appear = st.move = 0;
 		st.hs_re = 1; st.hs_im = 0;
@@ -584,6 +586,8 @@ private:
 				chart.exams.push_back(e);
 			}
 		}
+		else if (cmd == "DUMMYSTART") st.dummy = true;
+		else if (cmd == "DUMMYEND") st.dummy = false;
 		else if (cmd == "HISPEED") {	// OpenTaiko
 			double re, im;
 			if (parse_complex(arg, re, im) && fabs(re) < 10000 && fabs(im) < 10000) { st.hs_re = re; st.hs_im = im; }
@@ -885,6 +889,7 @@ private:
 		n.dir = (uint8_t)st.dir;
 		n.seg = (uint8_t)(seg < 255 ? seg : 255);
 		n.flags = st.doron ? NF_DORON : 0;
+		n.dummy = st.dummy;
 		if (type == NOTE_BALLOON || type == NOTE_DENDEN || type == NOTE_KUSUDAMA || type == NOTE_FUSE) n.balloon_need = (uint16_t)next_balloon();
 		if (type == NOTE_BOMB) n.senote = SENOTE_BOMB;		// OpenTaiko と同じく爆弾にも文字を出す
 		if (type == NOTE_ADLIB) n.senote = SENOTE_NUM;		// 見えない音符なので文字は出さない
