@@ -340,8 +340,7 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 		char* p = (char*)dst;
 		while (pos < want) {
 			size_t chunk = want - pos;
-			if (New && chunk > 16384) chunk = 16384;
-			else if (!New && chunk > 4096) chunk = 4096;
+			if (!New && chunk > 4096) chunk = 4096;
 			long r = ov_read(&d.vf, p + pos, (int)chunk, &section);
 			if (r == 0) break;
 			if (r < 0) {		// 壊れたページ等は読み飛ばす
