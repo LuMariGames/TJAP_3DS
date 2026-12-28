@@ -1656,17 +1656,17 @@ static void update_notes(double t, int don, int katsu) {
 			n.state = NS_DONE;
 			if (is_balloon(n.type)) g_cur_balloon = 0;
 			if (!n.dummy && n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
-			if (!n.dummy && n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0)) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
+			if (!n.dummy && (n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0))) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
 			if (!n.dummy && n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
 		}
 	}
 
 	// オート連打(連打は1秒15打、風船・くす玉・導火線は1秒30打。OpenTaiko の既定 RollsPerSec / BalloonHitsPerSec と同じ)
-	if (!n.dummy && g_auto) {
+	if (g_auto) {
 		for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 			Note& n = c.notes[i];
 			if (n.time > t) break;
-			if (n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
+			if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
 			double next;
 			if (is_balloon(n.type)) {
 				// OpenTaiko と同じ: 1秒30打まで。余裕があれば、終わりにちょうど割れるように間を空ける
