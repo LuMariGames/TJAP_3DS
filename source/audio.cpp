@@ -648,7 +648,7 @@ static bool fill_and_queue(int i) {
 }
 
 // 1回にデコードする量。バッファサイズを大きくしていても、まとめてデコードしてメインのスレッドを止めないように
-#define MUSIC_CHUNK_FRAMES 4096
+#define MUSIC_CHUNK_FRAMES 2048
 
 #ifdef TJA_SCANLOG
 int g_music_underruns = 0;
@@ -665,7 +665,7 @@ static void music_thread(void*) {
 			int i = m.fill_buf;
 			if (!m.eof && m.wb[i].status == NDSP_WBUF_DONE) {
 				u32 want = m.buf_frames - m.fill_pos;
-				if (want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
+				if (!New && want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
 				u32 r = dec_read(m.dec, m.data[i] + (size_t)m.fill_pos * m.channels, want);
 				m.fill_pos += r;
 				decoded = true;
@@ -702,7 +702,7 @@ static void music_thread(void*) {
 				continue;
 			}
 		}
-		svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
 	}
 }
 
