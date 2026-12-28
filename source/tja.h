@@ -99,7 +99,7 @@ struct Note {
 	uint8_t smode = 0;	// この音符を書いた所のスクロールの方式(SCROLL_MODE。#NMSCROLL などは譜面の途中でも切り替わる)
 	// 連打の終わり(8)の所の速さと向き。OpenTaiko と同じく、終わりの位置は終わりの所の SCROLL・BPM・#DIRECTION で出す
 	// (先頭と終わりの間で SCROLL が変わると帯が伸び縮みし、斜めの角度も先頭と終わりで別になる)
-	bool has_end = false;
+	bool has_end = false, dummy = false;
 	uint8_t end_dir = 0;
 	float end_speed = 0, end_speed_y = 0, end_bms = 0, end_bms_y = 0;
 };
