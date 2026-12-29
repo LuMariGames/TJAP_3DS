@@ -33,12 +33,15 @@ static inline u32 morton8(u32 x, u32 y) {
 	return x | (y << 1);
 }
 
+#define IMAGE_READ_SIZE (32 * 1024)	// 標準の 1KB ずつでは、SD カードを読む回数が多くなりすぎる
+
 bool bgimage_load(const std::string& path) {
 
 	bgimage_free();
 	if (path.empty()) return false;
 	FILE* fp = fopen(path.c_str(), "rb");
 	if (!fp) return false;
+	setvbuf(fp, NULL, _IOFBF, IMAGE_READ_SIZE);
 	int w, h, comp;
 	if (!stbi_info_from_file(fp, &w, &h, &comp) || w <= 0 || h <= 0 || (long long)w * h > BG_MAX_PIXELS) {
 		fclose(fp);
@@ -117,7 +120,12 @@ void bgimage_draw(float alpha) {
 
 unsigned char* image_load_rgba(const char* path, int* w, int* h) {
 	int comp;
-	return stbi_load(path, w, h, &comp, 4);
+	FILE* fp = fopen(path, "rb");
+	if (!fp) return NULL;
+	setvbuf(fp, NULL, _IOFBF, IMAGE_READ_SIZE);
+	unsigned char* p = stbi_load_from_file(fp, w, h, &comp, 4);
+	fclose(fp);
+	return p;
 }
 
 bool image_size(const char* path, int* w, int* h) {
