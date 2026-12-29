@@ -1429,7 +1429,7 @@ static void balloon_hit(Note& n) {
 			g_kusu_late = n.border >= 0 && g_now - n.time >= n.border;
 			add_score(J_KUSU_BREAK);
 			spawn_flyer(false, true);
-			se_play(se_loaded(SOUND_DENDENBREAK) ? SOUND_DENDENBREAK : g_kusu_late ? SOUND_KUSU_SLOW : SOUND_KUSU_FAST);
+			se_play(g_kusu_late ? SOUND_KUSU_SLOW : SOUND_KUSU_FAST);
 			g_kusu_fx = KUSU_FX_BREAK;
 			g_kusu_fx_t = g_now;
 			g_kusu_fx_gogo = g_gogo;
