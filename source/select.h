@@ -40,6 +40,10 @@ const SongEntry& select_fresh_song(const SongEntry& s);	// 裏で読み直した
 bool select_bg_busy();
 // 裏の曲リストの確認を止める/再開する(演奏中は止めて、演奏を重くしない)
 void select_bg_pause(bool pause);
+// 画面を止めて SD カードを読む間、裏の処理を止めておく
+struct BgHold { BgHold(); ~BgHold(); };
+void select_preview_cancel();			// 試聴をやめるように伝えるだけ(終わるのは待たない。後で select_preview_stop を呼ぶ)
+void select_save_finish();				// お気に入りを書き終わるまで待つ(終了時)
 void select_bg_hold(bool hold);		// キーボードを開く間、裏の確認を止める
 bool select_bg_idle();				// 裏の確認が止まっている(または終わっている)
 void select_toast(const std::string& msg, double sec);	// 上画面に一時メッセージを出す(\n で改行)
