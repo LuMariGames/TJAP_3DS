@@ -293,6 +293,7 @@ struct Chart {
 	int level_icon = 0;	// LEVEL の小数(SongEntry::level_icon と同じ)
 	double first_time;	// 最初の小節線/ノーツの時刻
 	double last_time;	// 最後のノーツの終了時刻
+	double end_time = -1e9;	// 譜面の終わり(#END)の時刻
 	float first_speed;
 	// 譜面に書かれた順で最初の小節線(マイナスの BPM・拍子で時間を巻き戻す譜面では、時刻順の最初とは限らない)
 	bool has_first_bar = false;
