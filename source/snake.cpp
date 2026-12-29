@@ -39,6 +39,8 @@ static bool on_snake(int x, int y, int from) {
 	return false;
 }
 
+static bool g_wait = false;	// 向きを変えるまで止めておく
+
 static void place_egg() {
 	int free_n = SN_MAX - g_len;
 	if (free_n <= 0) { g_state = SN_CLEAR; return; }
@@ -56,6 +58,7 @@ static void reset() {
 	g_dir_qn = 0;
 	g_score = 0;
 	g_state = SN_PLAY;
+	g_wait = false;
 	g_step = 0.20;
 	g_next_t = sys_time() + 0.6;
 	g_eat_t = -100;
@@ -68,7 +71,10 @@ void snake_start() {
 	se_play(SOUND_DON);
 }
 
+void snake_wait() { if (g_state == SN_PLAY) g_wait = true; }
+
 static void push_dir(int d) {
+	if (g_wait) { g_wait = false; g_next_t = sys_time() + g_step; }
 	int last = g_dir_qn > 0 ? g_dir_q[g_dir_qn - 1] : g_dir;
 	if (d == last || (d + 2) % 4 == last) return;	// 同じ向きと真後ろは受け付けない
 	if (g_dir_qn < 2) g_dir_q[g_dir_qn++] = d;
@@ -172,7 +178,7 @@ bool snake_update(u32 kDown, u32 kHeld, const touchPosition& tp) {
 #endif
 		}
 #endif
-		if (now >= g_next_t) {
+		if (!g_wait && now >= g_next_t) {
 			step();
 			g_next_t = now + g_step;
 		}
@@ -256,6 +262,10 @@ void snake_draw_top() {
 		draw_sprite(SPRITE_JUDGE_PERFECT, g_eat_x, g_eat_y - 22 - (float)e * 20);
 	}
 
+	if (g_wait) {
+		draw_rect(0, 0, TOP_WIDTH, TOP_HEIGHT, 0x000000, 0.45f);
+		draw_text(TOP_WIDTH / 2, 100, 1.0f, 0xFFFFFF, "PAUSE", ALIGN_CENTER);
+	}
 	if (g_state != SN_PLAY) {
 		draw_rect(0, 0, TOP_WIDTH, TOP_HEIGHT, 0x000000, 0.55f);
 		bool clear = g_state == SN_CLEAR;

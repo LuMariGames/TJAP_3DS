@@ -7,6 +7,7 @@
 #include "donchan.h"
 #include "dancer.h"
 #include "option.h"
+#include "touchhit.h"
 #include "select.h"
 #include "snake.h"
 #include "score.h"
@@ -33,10 +34,15 @@ enum SCENE {
 #define BG_COLOR 0x424242
 
 static volatile bool g_suspend_request = false;
+static volatile bool g_in_game = false;	// 演奏画面にいる
 static aptHookCookie g_apt_cookie;
 
 static void apt_callback(APT_HookType hook, void*) {
-	if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) g_suspend_request = true;
+	if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) time_release();
+	if (hook != APTHOOK_ONSUSPEND && hook != APTHOOK_ONSLEEP) return;
+	time_hold();	// 離れている間の時間を、どの画面でも数えない
+	if (g_in_game) game_suspend();
+	g_suspend_request = true;
 }
 
 static bool load_sprites() {
@@ -207,7 +213,7 @@ static bool resume_countdown_update() {
 }
 
 // 下画面の太鼓(タッチ)
-static int g_touch_count = 0, g_prev_tx = 0, g_prev_ty = 0;
+static TouchTrack g_touch;
 
 // タッチしたときの太鼓の揺れとエフェクト
 #define DRUM_CX 160
@@ -311,27 +317,39 @@ static void draw_drum() {
 		draw_circle(f.x, f.y + off, 14 * (1 - k * 0.5f), 0xFFFFFF, 0.55f * a);
 	}
 }
-static void touch_drum(const touchPosition& tp, u32 kDown, u32 kHeld, int* don, int* katsu) {
+// このフレームまでに本体が記録したタッチの値(約 4ms ごと。共有メモリに最近の 8 個が残る)
+static TouchSample g_ts[8];
+static int g_ts_num = 0;
+static u32 g_ts_frame = 0;		// touch_poll を呼んだ回数
 
-	if (!(kHeld & KEY_TOUCH)) {
-		g_touch_count = 0;
-		return;
+static void touch_poll() {
+	static u32 last = 0;
+	u32 id = hidSharedMem[42 + 4] & 7;
+	g_ts_num = 0;
+	while (last != id) {
+		last = (last + 1) & 7;
+		u32 v = hidSharedMem[42 + 8 + last * 2];
+		g_ts[g_ts_num++] = { hidSharedMem[42 + 8 + last * 2 + 1] != 0, (float)(v & 0xFFFF), (float)(v >> 16) };
 	}
-	int dx = tp.px - g_prev_tx, dy = tp.py - g_prev_ty;
-	bool slid = !(kDown & KEY_TOUCH) && (dx * dx + dy * dy) > 20 * 20;
-	if (kDown & KEY_TOUCH) g_touch_count = 0;
-	g_prev_tx = tp.px;
-	g_prev_ty = tp.py;
+	g_ts_frame++;
+}
 
-	if (((kDown & KEY_TOUCH) || slid) && g_touch_count < 2) {
-		int cx = tp.px - 160, cy = tp.py - 135;
+
+static void touch_drum(const touchPosition& tp, u32 kDown, u32 kHeld, int* don, int* katsu) {
+	static u32 prev = 0;
+	if (g_ts_frame != prev + 1) g_touch.reset((kHeld & KEY_TOUCH) && !(kDown & KEY_TOUCH), tp.px, tp.py);	// しばらく呼ばれていなかった
+	prev = g_ts_frame;
+	TouchHit h[4];
+	int num = g_touch.feed(g_ts, g_ts_num, g_opt.touch2, h);
+	for (int i = 0; i < num; i++) {
+		float cx = h[i].x - 160, cy = h[i].y - 135;
 		bool d = cx * cx + cy * cy <= 105 * 105;
 		if (d) (*don)++;
 		else (*katsu)++;
-		touch_fx_add(tp.px, tp.py, d);
-		g_touch_count++;
+		touch_fx_add(h[i].x, h[i].y, d);
 	}
 }
+
 
 static void draw_fps() {
 
@@ -363,6 +381,7 @@ static int g_cal_last;
 
 static void calib_start() {
 	g_cal_t0 = sys_time() + 1.0;	// 1 秒後から鳴らす
+	audio_set_tone_volume(1.0f);	// 音色の音量が 0 でも聞こえるように(終わったら戻す)
 	g_cal_tick = 0;
 	g_cal_play[0] = g_cal_play[1] = -100;
 	g_cal_ms.clear();
@@ -447,6 +466,7 @@ static int calib_update(const touchPosition& tp, u32 kDown, u32 kHeld) {
 
 int main() {
 
+	time_init();
 	romfsInit();
 	gfxInitDefault();
 	osSetSpeedupEnable(true);
@@ -514,6 +534,7 @@ int main() {
 	note_list();
 	note_apply(true);
 	bgskin_list();	// 背景を読むのは演奏の前
+	option_apply_volume();
 	bool dsp_ok = audio_init(g_opt.exse);
 	donchan_list_skins();	// キャラクター・踊り子のスキンの一覧(読むのは演奏の前)
 	dancer_list_skins();
@@ -593,8 +614,18 @@ int main() {
 	int song_id = 0, course = COURSE_ONI;
 	bool exit_request = !scan_ok;
 	double exit_t = -1;		// START で終了した時刻
+	double result_fade = 0, result_t = 0;	// 結果画面の暗さ(1〜0)と、前のフレームの時刻
+	bool result_leave = false;	// 結果画面を閉じる(成績を書き終わるまで待つ)
+	int result_crown = 0;
 
 	while (aptMainLoop() && !exit_request) {
+
+		// ホーム画面・スリープから戻った時と、Rosalina メニューなどで本体ごと止まっていた時
+		time_release();
+		const bool frozen = time_take_frozen();
+		if (frozen) g_suspend_request = true;
+		const bool came_back = g_suspend_request;
+		if (came_back) g_input_block = true;	// 閉じるのに使ったボタンを、この画面の操作にしない
 
 		hidScanInput();
 		u32 kDown = hidKeysDown();
@@ -618,16 +649,20 @@ int main() {
 		// キーボードを閉じた直後は、決定/キャンセルに使ったボタンやタッチが離されるまで入力を無視する
 		// (押したままのAで曲が始まる、Bで検索が消える、などを防ぐ)
 		if (g_input_block) {
-			if (kHeld == 0) g_input_block = false;
+			if ((kHeld & ~(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_CSTICK_UP | KEY_CSTICK_DOWN | KEY_CSTICK_LEFT | KEY_CSTICK_RIGHT)) == 0) g_input_block = false;	// スティックは傾いたままの本体もあるので見ない
 			kDown = kHeld = kRepeat = 0;
 		}
+		touch_poll();
+		if (g_input_block) g_ts_num = 0;
 
 		if (g_suspend_request) {
 			g_suspend_request = false;
 			if (scene == SCENE_GAME && !game_is_paused()) {
 				game_set_paused(true);
 				g_pause_cursor = 0;
+				if (frozen) game_rewind_music();
 			}
+			if (scene == SCENE_SNAKE) snake_wait();
 			g_resume_t = -1;	// カウントダウン中ならポーズ画面に戻す
 		}
 
@@ -642,7 +677,7 @@ int main() {
 				select_preview_stop();
 			}
 			else {
-				for (int i = 0; i < 150 && !select_bg_idle(); i++) svcSleepThread(10 * 1000 * 1000LL);	// 最大 1.5 秒
+				for (int i = 0; i < 400 && !select_bg_idle(); i++) svcSleepThread(10 * 1000 * 1000LL);	// 普通はすぐ止まる。最大 4 秒
 			}
 		}
 		if (scene == SCENE_SELECT && !kb_notice) {
@@ -716,6 +751,9 @@ int main() {
 				// 先に演奏画面へ切り替え、曲を止める・設定の保存・譜面と音源の読み込みは裏で行う(画面を止めない)
 				g_opt.last_song = select_current_key();
 				select_reset_course_mode();
+				select_bg_pause(true);		// スキンを読む前に、裏の読み込みを止める
+				score_loader_pause(true);
+				select_preview_cancel();
 				game_load_begin(select_fresh_song(g_songs[song_id]), course);
 				touch_fx_clear();
 				scene = SCENE_LOADING;
@@ -726,7 +764,7 @@ int main() {
 		case SCENE_CALIB: {
 			int r = calib_update(tp, kDown, kHeld);
 			if (r == 1) g_opt.offset = -calib_median() / 1000.0;	// 遅れて叩くなら、音符を遅らせる(OpenTaiko と同じ向き)
-			if (r != 0) { touch_fx_clear(); scene = SCENE_SELECT; }
+			if (r != 0) { option_apply_volume(); touch_fx_clear(); scene = SCENE_SELECT; }
 			break;
 		}
 
@@ -751,6 +789,7 @@ int main() {
 					scene = SCENE_GAME;
 					g_resume_t = -1;
 					g_pause_cursor = 0;
+					if (came_back) game_set_paused(true);	// 離れている間に読み終わっていたら、すぐに始めずに待つ
 				}
 				else {
 					warning_text = (lr == GAME_WAVE_NOT_FOUND) ? TEXT_WARNING_WAVE_NO_EXIST :
@@ -803,6 +842,7 @@ int main() {
 
 			frame_bottom();
 			draw_drum();
+			if (game_fade_alpha() > 0) draw_rect(0, 0, BOTTOM_WIDTH, BOTTOM_HEIGHT, 0x000000, game_fade_alpha());
 
 			if (game_is_paused() && !resume_counting()) {
 				int p = game_is_practice() ? game_practice_window(tp, kDown, kRepeat) : pause_window(tp, kDown);
@@ -820,23 +860,40 @@ int main() {
 			}
 			else if (game_is_finished()) {
 				scene = SCENE_RESULT;
+				result_fade = 1;
+				result_t = sys_time();
+				result_leave = false;
 				// オートでなければ記録する(TJAPlayer3 と同じ .score.ini)
 				GameResult gr;
 				game_get_result(&gr);
 				bool rec = false;
 				bool save = !g_opt.autoplay && !game_is_practice();	// れんしゅうは記録しない(曲のはやさを変えた時は記録する)
-				if (save) rec = score_record(song_id, course, gr);
-				game_set_result_info(score_crown_of(gr), rec, save);
+				if (save) rec = score_record_begin(song_id, course, gr);
+				result_crown = score_crown_of(gr);
+				game_set_result_info(result_crown, rec, save);
 			}
 			break;
 		}
 
 		case SCENE_RESULT: {
+			bool rec, ok;
+			if (score_record_poll(&rec, &ok)) {
+				game_set_result_info(result_crown, rec, true);
+				if (!ok) game_set_result_error();
+			}
+			// 暗転から 0.6 秒で明るくする。処理が長引いたフレームがあっても、一気に明るくしない
+			const double now = sys_time();
+			result_fade -= std::min(now - result_t, 1.0 / 30) / 0.6;
+			result_t = now;
+			const float fade = (float)result_fade;
 			game_draw_result();
+			if (fade > 0) draw_rect(0, 0, TOP_WIDTH, TOP_HEIGHT, 0x000000, fade);
 			frame_bottom();
 			if (!bgskin_draw_bottom()) ui_background(BOTTOM_WIDTH, BOTTOM_HEIGHT);	// 演奏中と同じ背景
 			draw_sprite(SPRITE_BOTTOM, BOTTOM_WIDTH / 2, BOTTOM_HEIGHT / 2);
-			if (kDown & (KEY_START | KEY_A)) {
+			if (fade > 0) draw_rect(0, 0, BOTTOM_WIDTH, BOTTOM_HEIGHT, 0x000000, fade);
+			else if (kDown & (KEY_START | KEY_A)) result_leave = true;	// 明るくなるまでは、叩いた勢いのボタンで閉じない
+			if (result_leave && !score_record_busy()) {
 				game_unload();
 				scene = SCENE_SELECT;
 			}
@@ -845,7 +902,10 @@ int main() {
 		}
 
 		frame_end();
+		g_in_game = scene == SCENE_GAME;
 	}
+	g_in_game = false;
+	time_release();	// ホーム画面から終了した時は、止めたまま抜けてくる
 
 	// 終了処理: 音楽スレッドを止めてから順に解放する
 	// 読み込み中に終了した時は、裏の読み込みが終わるのを待つ
@@ -855,6 +915,8 @@ int main() {
 	}
 	select_bg_stop();
 	select_preview_stop();
+	select_save_finish();
+	score_record_finish();	// 成績を書いている途中で終了した時は、書き終わるまで待つ
 	score_stop_loader();
 	game_unload();
 	if (scan_ok) g_opt.last_song = select_pending_key().empty() ? select_current_key() : select_pending_key();	// 前回の曲がまだ見つかっていなければ、そのまま残す	// 終了時に選んでいた曲を保存
@@ -862,6 +924,7 @@ int main() {
 	audio_exit();
 	while (exit_t >= 0 && sys_time() - exit_t < 0.8) svcSleepThread(10 * 1000 * 1000LL);	// 終了の画面が読めるように
 	aptUnhook(&g_apt_cookie);
+	time_exit();
 	draw_exit();
 	C2D_SpriteSheetFree(g_sheet);
 	C2D_Fini();
