@@ -71,6 +71,7 @@ static float num(const std::string& s) {
 static bool read_all(const std::string& path, std::string& all) {
 	FILE* f = fopen(path.c_str(), "rb");
 	if (!f) return false;
+	setvbuf(f, NULL, _IOFBF, 32 * 1024);
 	char buf[4096];
 	size_t n;
 	while (all.size() < TXT_MAX && (n = fread(buf, 1, sizeof(buf), f)) > 0) all.append(buf, n);
