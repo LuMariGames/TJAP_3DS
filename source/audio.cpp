@@ -1,5 +1,6 @@
 #include "audio.h"
 #include <tremor/ivorbisfile.h>
+#include <errno.h>
 #include "dr_mp3.h"
 #include "dr_wav.h"
 #include "dr_flac.h"
@@ -245,6 +246,21 @@ static int detect_kind(const char* path) {
 	return DEC_NONE;
 }
 
+static volatile bool g_open_cancel = false;
+static __thread bool t_preview = false;	// 試聴を開いているスレッド(効果音や演奏の曲の読み込みは、途中でやめない)
+static bool open_cancelled() { return t_preview && g_open_cancel; }
+void music_open_cancel(bool on) { g_open_cancel = on; }
+
+// Ogg は開く時と DEMOSTART へ飛ぶ時に何度も読むので、読むたびにやめるかを見る。
+// やめる時は必ず読み込みエラーにする(errno を入れずに 0 を返すと終端とみなされ、ライブラリが探し続けて戻ってこない)
+static size_t ogg_read(void* p, size_t size, size_t n, void* fp) {
+	if (open_cancelled()) { errno = EIO; return 0; }
+	return fread(p, size, n, (FILE*)fp);
+}
+static int ogg_seek(void* fp, ogg_int64_t off, int whence) { return open_cancelled() ? -1 : fseek((FILE*)fp, (long)off, whence); }
+static int ogg_close(void* fp) { return fclose((FILE*)fp); }
+static long ogg_tell(void* fp) { return ftell((FILE*)fp); }
+
 static void dec_close(Decoder& d) {
 
 	switch (d.kind) {
@@ -274,7 +290,8 @@ static int dec_open(Decoder& d, const char* path, double start_sec = 0, bool exa
 	case DEC_OGG: {
 		FILE* fp = fopen(path, "rb");
 		if (fp == NULL) return MUSIC_NOT_FOUND;
-		if (ov_open(fp, &d.vf, NULL, 0) < 0) {	// 失敗時はファイルの所有権は移らない
+		static const ov_callbacks cb = { ogg_read, ogg_seek, ogg_close, ogg_tell };
+		if (ov_open_callbacks(fp, &d.vf, NULL, 0, cb) < 0) {	// 失敗時はファイルの所有権は移らない
 			fclose(fp);
 			return MUSIC_NOT_OGG;
 		}
@@ -329,6 +346,23 @@ static int dec_open(Decoder& d, const char* path, double start_sec = 0, bool exa
 	return MUSIC_OK;
 }
 
+// 開いた後、ファイルをまとめて読むようにする(標準は 1KB ずつ)。裏で曲フォルダの確認などが SD カードを読んでいると、
+// 1 回読むごとに順番を待つので、細かく読むと再生に間に合わなくなる
+#define STREAM_READ_SIZE (64 * 1024)
+static void dec_set_big_reads(Decoder& d) {
+	FILE* fp = NULL;
+	switch (d.kind) {
+	case DEC_OGG: fp = (FILE*)d.vf.datasource; break;
+	case DEC_MP3: fp = d.mp3_fp ? d.mp3_fp : (FILE*)d.mp3.pUserData; break;
+	case DEC_WAV: fp = (FILE*)d.wav.pUserData; break;
+	case DEC_FLAC: fp = (FILE*)d.flac->bs.pUserData; break;
+	}
+	if (fp == NULL) return;
+	long pos = ftell(fp);
+	if (pos < 0) return;
+	setvbuf(fp, NULL, _IOFBF, STREAM_READ_SIZE);	// メモリが足りなければ標準の大きさのまま
+	fseek(fp, pos, SEEK_SET);
+}
 // frames フレームまで 16bit PCM で読む。戻り値は読めたフレーム数(0 = 終端)
 static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 
@@ -390,7 +424,12 @@ static void assign_se_channels() {
 		}
 	}
 }
-static float g_se_volume = 1.0f;
+static float g_se_volume = 1.0f;	// 譜面の SEVOL
+static float g_tone_volume = 1.0f;	// 設定の音色の音量(ドン・カツだけ)
+
+static float se_mix_volume(int id) {
+	return id == SOUND_DON || id == SOUND_KATSU ? g_se_volume * g_tone_volume : g_se_volume;
+}
 
 // 効果音を丸ごとデコードして linear メモリに置く
 static Decoder g_se_dec;
@@ -439,7 +478,7 @@ static void setup_se_channel(int id) {
 
 	float mix[12];
 	memset(mix, 0, sizeof(mix));
-	mix[0] = mix[1] = g_se_volume;
+	mix[0] = mix[1] = se_mix_volume(id);
 	for (int v = 0; v < g_se[id].voices; v++) {
 		int ch = g_se[id].ch[v];
 		ndspChnReset(ch);
@@ -468,6 +507,7 @@ static void load_se_range(bool external, int from, int to) {
 		{ "romfs:/countdown.ogg", "countdown.ogg" }, { "romfs:/kusu_fast.ogg", "kusu_fast.ogg" }, { "romfs:/kusu_slow.ogg", "kusu_slow.ogg" },
 		{ "romfs:/kusu_bad.ogg", "kusu_bad.ogg" }, { "romfs:/bomb.ogg", "bomb.ogg" }, { "romfs:/end_clear.ogg", "end_clear.ogg" },
 		{ "romfs:/end_fullcombo.ogg", "end_fullcombo.ogg" }, { "romfs:/end_failed.ogg", "end_failed.ogg" },
+		{ NULL, "end_dondafull.ogg" },
 		{ "romfs:/click.ogg", "click.ogg" },
 		{ NULL, "failed.ogg" }, { "romfs:/dendenbreak.ogg", "dendenbreak.ogg" },
 	};
@@ -562,22 +602,36 @@ void se_set_volume(float vol) {
 		if (g_se[i].data == NULL) continue;
 		float mix[12];
 		memset(mix, 0, sizeof(mix));
-		mix[0] = mix[1] = g_se_volume;
+		mix[0] = mix[1] = se_mix_volume(i);
 		for (int v = 0; v < g_se[i].voices; v++) ndspChnSetMix(g_se[i].ch[v], mix);
 	}
 }
 
-void se_play(int id) {
+void audio_set_tone_volume(float vol) {
+	g_tone_volume = vol < 0 ? 0 : vol > 1 ? 1 : vol;
+	se_set_volume(g_se_volume);	// 今の音にも反映
+}
+
+void se_play(int id) { se_play_from(id, 0); }
+
+void se_stop(int id) {
+	if (!se_loaded(id)) return;
+	for (int v = 0; v < g_se[id].voices; v++) ndspChnWaveBufClear(g_se[id].ch[v]);
+}
+
+void se_play_from(int id, double sec) {
 
 	if (!g_dsp_ok || id < 0 || id >= SOUND_NUM || g_se[id].data == NULL) return;
 	SoundEffect& se = g_se[id];
+	const u32 skip = sec > 0 ? (u32)(sec * se.rate) : 0;
+	if (skip >= se.frames) return;
 	int v = se.next;
 	se.next = (se.next + 1) % se.voices;
 	int ch = se.ch[v];
 	ndspChnWaveBufClear(ch);	// 一番古い声だけ止める
 	memset(&se.wb[v], 0, sizeof(ndspWaveBuf));
-	se.wb[v].data_vaddr = se.data;
-	se.wb[v].nsamples = se.frames;
+	se.wb[v].data_vaddr = se.data + (size_t)skip * se.channels;
+	se.wb[v].nsamples = se.frames - skip;
 	se.wb[v].looping = false;
 	ndspChnWaveBufAdd(ch, &se.wb[v]);
 }
@@ -604,6 +658,9 @@ struct MusicStream {
 	Thread thread;
 	LightLock lock;
 };
+static float g_music_volume = 1.0f;	// 今の曲の音量(譜面の SONGVOL・フェード)
+static float g_music_user = 1.0f;	// 設定の音楽の音量
+
 static MusicStream g_music;
 static float g_music_speed = 1.0f;
 static bool g_music_lock_init = false;
@@ -729,8 +786,11 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 		g_music_lock_init = true;
 	}
 
+	t_preview = !exact;
 	int r = dec_open(m.dec, path.c_str(), start_sec, exact);
 	if (r != MUSIC_OK) return r;
+	if (open_cancelled()) { dec_close(m.dec); return MUSIC_NOT_OGG; }
+	if (!exact) dec_set_big_reads(m.dec);	// 選曲画面の試聴(演奏中は裏の読み込みが止まっているので不要)
 	m.thread = NULL;
 	for (int i = 0; i < MUSIC_NBUF; i++) m.data[i] = NULL;
 	m.open = true;
@@ -762,7 +822,8 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 	memset(mix, 0, sizeof(mix));
 	if (volume < 0) volume = 0;
 	if (volume > 2) volume = 2;
-	mix[0] = mix[1] = volume;
+	g_music_volume = volume;
+	mix[0] = mix[1] = volume * g_music_user;
 
 	ndspChnWaveBufClear(MUSIC_CHANNEL);
 	ndspChnReset(MUSIC_CHANNEL);
@@ -773,7 +834,8 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 	ndspChnSetPaused(MUSIC_CHANNEL, true);
 
 	// 先読み(一時停止状態でキューに積んでおく)
-	for (int i = 0; i < MUSIC_NBUF; i++) fill_and_queue(i);
+	for (int i = 0; i < MUSIC_NBUF && !open_cancelled(); i++) fill_and_queue(i);
+	if (open_cancelled()) { music_close(); return MUSIC_NOT_OGG; }
 	m.fill_buf = 0;
 	m.fill_pos = 0;
 
@@ -843,14 +905,30 @@ void music_set_volume(float volume) {
 	if (!g_music.open) return;
 	if (volume < 0) volume = 0;
 	if (volume > 2) volume = 2;
+	g_music_volume = volume;
 	float mix[12];
 	memset(mix, 0, sizeof(mix));
-	mix[0] = mix[1] = volume;
+	mix[0] = mix[1] = volume * g_music_user;
 	ndspChnSetMix(MUSIC_CHANNEL, mix);
+}
+
+void audio_set_music_volume(float vol) {
+	g_music_user = vol < 0 ? 0 : vol > 1 ? 1 : vol;
+	music_set_volume(g_music_volume);	// 流れている曲にも反映
 }
 
 bool music_is_open() {
 	return g_music.open;
+}
+
+int music_lead() {
+
+	const MusicStream& m = g_music;
+	if (!m.open || !m.started || m.eof) return MUSIC_NBUF;
+	int n = 0;
+	for (int i = 0; i < MUSIC_NBUF; i++)
+		if (m.wb[i].status == NDSP_WBUF_QUEUED || m.wb[i].status == NDSP_WBUF_PLAYING) n++;
+	return n;
 }
 
 bool music_buffers_full() {
