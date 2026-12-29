@@ -12,7 +12,7 @@
 // (止めてから鳴らすと、エミュレータでは前の音が終わるまで次が鳴らないことがある)
 #define SE_MAX_VOICES   4
 #define MUSIC_NBUF      4
-#define THREAD_STACK    (64 * 1024)
+#define THREAD_STACK    (4 * 131072)
 
 static bool g_dsp_ok = false;
 bool New=false;
@@ -368,13 +368,13 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 
 	switch (d.kind) {
 	case DEC_OGG: {
-		size_t want = (size_t)frames * d.channels * sizeof(int16_t);
+		size_t want = (size_t)frames * sizeof(int16_t);
 		size_t pos = 0;
 		int section = 0, errors = 0;
 		char* p = (char*)dst;
 		while (pos < want) {
 			size_t chunk = want - pos;
-			if (chunk > 4096) chunk = 4096;
+			if (!New && chunk > 4096) chunk = 4096;
 			long r = ov_read(&d.vf, p + pos, (int)chunk, &section);
 			if (r == 0) break;
 			if (r < 0) {		// 壊れたページ等は読み飛ばす
@@ -799,7 +799,7 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 
 	if (buffer_samples < MIN_BUFFER_SIZE) buffer_samples = MIN_BUFFER_SIZE;
 	if (buffer_samples > MAX_BUFFER_SIZE) buffer_samples = MAX_BUFFER_SIZE;
-	m.buf_frames = (u32)buffer_samples / m.channels;
+	m.buf_frames = (u32)buffer_samples;
 
 	for (int i = 0; i < MUSIC_NBUF; i++) {
 		m.data[i] = (int16_t*)linearAlloc(m.buf_frames * m.channels * sizeof(int16_t));
