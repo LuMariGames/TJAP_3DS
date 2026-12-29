@@ -29,6 +29,7 @@ void score_loader_hold(int level);	// 0 = 普通、1 = 控えめに読む、2 = 
 void score_loader_pause(bool pause);	// 演奏中は成績の読み込みを止める
 void score_loader_block(bool on);	// キーボードを開く間は読まない
 bool score_loader_idle();		// 止まっている(読んでいる途中でない)
+int score_loader_hold_level();	// 今の score_loader_hold の値(裏の曲リスト確認も同じように控える)
 const SongScore* score_peek(int song_id);	// まだ読めていなければ NULL
 int score_crown_of(const GameResult& r);
 // 演奏結果を裏のスレッドで記録する。戻り値はハイスコアを更新したか(まだ記録を読めていない曲では false。score_record_poll で分かる)
