@@ -381,6 +381,7 @@ public:
 		if (t[0] == '#') {
 			std::string upper = to_upper(t);
 			if (upper.compare(0, 4, "#END") == 0) {	// "#ENDq9999" のような書き損じも終了とみなす
+				chart.end_time = st.time;
 				if (!items.empty()) flush_measure();
 				finish();
 				return true;
@@ -1496,6 +1497,7 @@ bool tja_load_text(const SongEntry& song, std::string& text, int course, const C
 		chart.notes[i].end_time += shift;
 	}
 	for (size_t i = 0; i < chart.bars.size(); i++) chart.bars[i].time += shift;
+	chart.end_time += shift;
 	for (size_t i = 0; i < chart.events.size(); i++) chart.events[i].time += shift;
 	for (size_t i = 0; i < chart.branches.size(); i++) {
 		chart.branches[i].judge_time += shift;
