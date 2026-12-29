@@ -23,6 +23,10 @@
 #define JUDGE_DISP_TIME     0.5
 #define FINISH_WAIT         1.0
 #define ENDFX_DELAY         2.0		// 曲が終わってから、クリアなどの演出が始まるまでに足す秒数
+#define ENDFX_END_DELAY     1.0		// 譜面の終わり(#END)から、演出が始まるまでの秒数(TJAPlayer3 と同じ)
+#define ENDFX_LENGTH        6.6		// 演出を見せる秒数(TJAPlayer3・OpenTaiko と同じ)
+#define FADE_OUT            0.6		// 演出の後、結果画面へ移る時の暗転
+#define FADE_BLACK          0.3		// 暗転しきってから結果画面を出すまで
 #define SENOTE_BAND_H       14					// レーン下の帯の高さ(ノーツの文字を出す)
 #define SENOTE_Y            133.0f			// ノーツの文字の上端
 #define SENOTE_SIZE         0.4f
@@ -54,18 +58,19 @@ static unsigned g_spm;				// とくしゅ(SPECIAL_BIT の組み合わせ。段�
 static inline bool spm(int m) { return (g_spm & SPECIAL_BIT(m)) != 0; }
 static bool g_paused;
 static double g_paused_at;
+static volatile bool g_suspended;	// ホーム画面にいる間(戻ってポーズにするまで)。時計は g_suspended_at で止める
+static double g_suspended_at;
 static double g_now;
 static double g_finish_time;	// 終了条件を満たした時刻(-1 = 未)
 // 曲の終わりの演出(クリア成功・フルコンボ・クリア失敗)
-enum { ENDFX_CLEAR, ENDFX_FULLCOMBO, ENDFX_FAILED };
+enum { ENDFX_CLEAR, ENDFX_FULLCOMBO, ENDFX_FAILED, ENDFX_DONDAFULL };
 static double g_endfx_t;		// 始まった時刻(-1 = まだ)
 static int g_endfx_kind;
 // 終わりの演出と結果へ移るまでの待ちは、曲のはやさ・ダイナミックビートによらず実時間で進める(譜面の時刻は曲のはやさの倍率で進む)
 static double g_finish_real;	// 終了条件を満たしてからの実時間(秒)
 static double g_endfx_real;		// 演出が始まってからの実時間(秒)
 static double g_real_last;		// 上の 2 つを前に進めた時の譜面の時刻
-// 演出のSEが鳴り終わるまで待つ(end_fullcombo.ogg は 5.5 秒、end_clear.wav は 3.7 秒、end_failed.wav は 1.3 秒ほど音が出る)
-static double endfx_length() { return g_endfx_kind == ENDFX_FULLCOMBO ? 5.7 : g_endfx_kind == ENDFX_CLEAR ? 3.9 : 2.6; }
+static double g_fade_real;		// 結果画面へ移る暗転が始まってからの実時間(秒)
 
 // ---- 進行
 static size_t g_note_ptr, g_bar_ptr, g_event_ptr, g_branch_ptr;
@@ -258,7 +263,7 @@ static inline int round_down10(double v) {
 // ---------------------------------------------------------------- 時計
 
 static double clock_now() {
-	return g_paused ? g_paused_at : g_clk_t0 + (sys_time() - g_clk_s0) * g_speed;
+	return g_paused ? g_paused_at : g_suspended ? g_suspended_at : g_clk_t0 + (sys_time() - g_clk_s0) * g_speed;
 }
 
 static void clock_set(double t) {
@@ -1060,7 +1065,7 @@ static void add_score(int knd) {
 		bool nice = (knd == J_NICE || knd == J_SPECIAL_NICE);
 		g_combo++;
 		g_don_miss = false;
-		g_combo_bump_time = sys_time();
+		g_combo_bump_time = game_anim_time();
 		if (g_combo % 10 == 0 && !(g_don_shot >= 0 && (donchan_anim_at_balloon(g_don_shot) || donchan_anim_at_kusudama(g_don_shot)))) don_shot("combo");
 		if (g_combo == 50 || g_combo == 300) g_anim_lag_until = g_now + 0.665;	// 口パクの段階が上がった直後
 		if (g_combo > g_max_combo) g_max_combo = g_combo;
@@ -2087,6 +2092,7 @@ static void reset_state() {
 	g_boom_t = -10;
 	g_finish_time = -1;
 	g_endfx_t = -1;
+	g_fade_real = 0;
 	clear_flyers();
 	g_jx = (float)NOTES_JUDGE_X;
 	g_jy = (float)NOTES_Y;
@@ -2140,6 +2146,7 @@ static void reset_state() {
 	if (g_pr && g_pr_branch >= 0) { g_branch = g_pr_branch; g_branch_shown = true; }	// れんしゅうで分岐を固定している
 
 	double start = chart_start_time();
+	g_suspended = false;
 	g_paused = false;
 	clock_set(start);
 	g_now = start;
@@ -2759,40 +2766,82 @@ void game_unload() {
 	music_set_speed(1.0f);	// 選曲画面の曲はそのままの速さ
 }
 
+static int endfx_sound() {
+	switch (g_endfx_kind) {
+	case ENDFX_FAILED: return SOUND_END_FAILED;
+	case ENDFX_DONDAFULL: return se_loaded(SOUND_END_DONDAFULL) ? SOUND_END_DONDAFULL : SOUND_END_FULLCOMBO;
+	case ENDFX_FULLCOMBO: return SOUND_END_FULLCOMBO;
+	default: return SOUND_END_CLEAR;
+	}
+}
+
 void game_set_paused(bool paused) {
 
 	if (paused == g_paused) return;
 	if (paused) {
 		g_paused_at = clock_now();
 		g_paused = true;
+		g_suspended = false;
+		if (g_endfx_t >= 0) se_stop(endfx_sound());	// 終わりの演出の音も、絵と一緒に止める
 		if (g_pr) { music_set_paused(true); pr_on_pause(); return; }	// れんしゅう: 小節の頭に戻して止める
 	}
 	else {
 		g_paused = false;
 		clock_set(g_paused_at);
+		if (g_endfx_t >= 0) se_play_from(endfx_sound(), g_endfx_real);	// 演出の続きの所から
 	}
 	music_set_paused(paused);
+}
+
+void game_suspend() {
+
+	if (!g_loaded || g_paused || g_suspended) return;
+	g_suspended_at = clock_now();
+	g_suspended = true;
+	music_set_paused(true);
+	if (g_endfx_t >= 0) se_stop(endfx_sound());
+}
+
+// 本体ごと止まっていた間も、先読みしてあった分の音楽は鳴って進んでいる。止めた時刻の所から開き直しておく
+void game_rewind_music() {
+
+	if (!g_loaded || !g_paused || g_pr) return;	// れんしゅうは再開する時に開き直す
+	if (!music_is_open() || !music_is_started() || music_is_finished()) return;
+	const double t = g_paused_at;
+	const double base = g_dan ? g_chart.dan[g_dan_seg].start_time : 0;	// 音源の先頭の、譜面での時刻
+	const std::string path = g_dan ? path_join(g_song_dir, g_chart.dan[g_dan_seg].wave) : g_wave_path;
+	if (t <= base) return;
+	if (music_open(path, g_opt.buffer_size, g_chart.songvol / 100.0f, t - base) == MUSIC_OK) g_music_base = t;	// 再開したら t から鳴らす
 }
 
 bool game_is_paused() {
 	return g_paused;
 }
 
+// 毎フレーム呼ばれるので、前に呼ばれてからの時間を、ポーズ中でない時だけ足していく
+double game_anim_time() {
+	static double s_t = 0, s_last = -1;
+	const double now = sys_time();
+	if (s_last >= 0 && !(g_loaded && g_paused)) s_t += now - s_last;
+	s_last = now;
+	return s_t;
+}
+
 // ---- 曲の終わりの演出
 static void start_endfx(double t) {
 	GameResult r;
 	game_get_result(&r);
-	g_endfx_kind = !r.cleared ? ENDFX_FAILED : g_bad == 0 ? ENDFX_FULLCOMBO : ENDFX_CLEAR;
+	g_endfx_kind = !r.cleared ? ENDFX_FAILED : g_bad == 0 ? (g_nice == 0 ? ENDFX_DONDAFULL : ENDFX_FULLCOMBO) : ENDFX_CLEAR;
 #ifdef TJA_AUTOSTART
 	if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "ENDFX kind=%d t=%.3f last=%.3f finish=%.3f wall=%.3f\n", g_endfx_kind, t, g_chart.last_time, g_finish_time, sys_time()); fclose(f); }
 #endif
 #ifdef ENDFX_FORCE
-	g_endfx_kind = ENDFX_FORCE - 1;	// 確認用(make ENDFX_FORCE=1:クリア 2:フルコンボ 3:失敗)
+	g_endfx_kind = ENDFX_FORCE - 1;	// 確認用(make ENDFX_FORCE=1:クリア 2:フルコンボ 3:失敗 4:ドンダフルコンボ)
 #endif
 	g_endfx_t = t;
 	g_don_miss = false;	// 失敗ならふだんの動き(ゴーゴー中でも)
-	// フルコンボの音はクリアの音の続きまで入っている
-	se_play(g_endfx_kind == ENDFX_FAILED ? SOUND_END_FAILED : g_endfx_kind == ENDFX_FULLCOMBO ? SOUND_END_FULLCOMBO : SOUND_END_CLEAR);
+	// フルコンボ・ドンダフルコンボの音はクリアの音の続きまで入っている
+	se_play(endfx_sound());
 }
 
 
@@ -2803,25 +2852,36 @@ static void endfx_load() { if (!g_endfx_set.ready()) g_endfx_set.load("romfs:/en
 static void draw_endfx(double t) {
 	if (g_endfx_t < 0) return;
 	int f = (int)(g_endfx_real * 60);
-	int a = g_endfx_set.anim(g_endfx_kind == ENDFX_FAILED ? "failed" : g_endfx_kind == ENDFX_FULLCOMBO ? "fullcombo" : "clear");
-	if (g_endfx_kind == ENDFX_FULLCOMBO && f >= g_endfx_set.frames(a)) {	// 終わったら紙吹雪の繰り返しへ
+	const bool donda = g_endfx_kind == ENDFX_DONDAFULL;
+	int a = g_endfx_set.anim(g_endfx_kind == ENDFX_FAILED ? "failed" : donda ? "dondafull" : g_endfx_kind == ENDFX_FULLCOMBO ? "fullcombo" : "clear");
+	if ((donda || g_endfx_kind == ENDFX_FULLCOMBO) && f >= g_endfx_set.frames(a)) {	// 終わったら繰り返しへ(フルコンボは紙吹雪も)
 		f -= g_endfx_set.frames(a);
-		a = g_endfx_set.anim("fullcombo_loop");
+		a = g_endfx_set.anim(donda ? "dondafull_loop" : "fullcombo_loop");
 	}
 	g_endfx_set.draw(a, f);
+}
+
+// 演出を見せ終わって、結果画面へ移ってよいか
+static bool end_ready() {
+	if (g_endfx_t < 0 && !g_chart.notes.empty() && g_finish_time >= 0) return false;	// 終わりの演出がまだ始まっていない
+	if (g_endfx_t >= 0 && g_endfx_real < ENDFX_LENGTH) return false;
+	return g_finish_time >= 0 && g_finish_real >= FINISH_WAIT;
+}
+
+float game_fade_alpha() {
+	if (g_paused || g_fade_real <= 0) return 0;
+	return g_fade_real < FADE_OUT ? (float)(g_fade_real / FADE_OUT) : 1.0f;
 }
 
 bool game_is_finished() {
 #ifdef TJA_AUTOSTART
 	{
 		static bool logged = false;
-		bool fin = !(g_endfx_t < 0 && !g_chart.notes.empty() && g_finish_time >= 0) && !(g_endfx_t >= 0 && g_endfx_real < endfx_length()) && g_finish_time >= 0 && g_finish_real >= FINISH_WAIT;
+		bool fin = end_ready() && g_fade_real >= FADE_OUT + FADE_BLACK;
 		if (fin && !logged) { logged = true; if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "RESULTSCENE t=%.3f endfx=%.3f real=%.3f wall=%.3f\n", g_now, g_endfx_t, g_endfx_real, sys_time()); fclose(f); } }
 	}
 #endif
-	if (g_endfx_t < 0 && !g_chart.notes.empty() && g_finish_time >= 0) return false;	// 終わりの演出がまだ始まっていない
-	if (g_endfx_t >= 0 && g_endfx_real < endfx_length()) return false;	// 終わりの演出を見せてから結果へ
-	return g_finish_time >= 0 && g_finish_real >= FINISH_WAIT;
+	return end_ready() && g_fade_real >= FADE_OUT + FADE_BLACK;
 }
 
 void game_get_result(GameResult* r) {
@@ -2926,7 +2986,7 @@ static void draw_gauge_at(float x0, float width, float soul_x, double value, int
 				{ 0xFF5599, 0xCC66FF }, { 0xFF55EE, 0x8888FF }, { 0xCC66FF, 0x77FFFF }, { 0x8888FF, 0x77FF77 },
 				{ 0x77FFFF, 0xDDFF11 }, { 0x77FF77, 0xFFBB33 }, { 0xDDFF11, 0xFF5599 }, { 0xFFBB33, 0xFF55EE },
 			};
-			int rf = ((int)(sys_time() * 12)) & 7;
+			int rf = ((int)(game_anim_time() * 12)) & 7;
 			draw_round_rect(x0, y, h, h, r, RB_CAP[rf][0]);
 			draw_round_rect(x0 + width - h, y, h, h, r, RB_CAP[rf][1]);
 			const C2D_Image& im = g_sprites[SPRITE_GAUGE_RAINBOW0 + rf].image;
@@ -2947,11 +3007,11 @@ static void draw_gauge_at(float x0, float width, float soul_x, double value, int
 	static bool s_was_full = false;
 	static double s_full_t = -1e9;
 	if (value <= 0) s_was_full = false;		// 演奏の始めに戻す
-	if (gauge >= 1.0 && !s_was_full) s_full_t = sys_time();
+	if (gauge >= 1.0 && !s_was_full) s_full_t = game_anim_time();
 	s_was_full = gauge >= 1.0;
 	if (gauge >= 1.0) {
 		// 魂マークの炎: 3 コマをゆっくり切り替え、大きさと濃さを少し揺らして燃えているように見せる
-		double now = sys_time();
+		double now = game_anim_time();
 		double e = now - s_full_t;
 		float sc = 0.5f + 0.03f * (float)sin(now * 9.0);
 		float al = 0.8f + 0.1f * (float)sin(now * 13.0);
@@ -4295,7 +4355,7 @@ static void draw_combo_number() {
 		// 更新直後に数字を縦へ少し伸ばし、すぐ元に戻す(下端は固定)
 		const double BUMP_TIME = 0.12;
 		float sy = 1.0f;
-		double dt = sys_time() - g_combo_bump_time;
+		double dt = game_anim_time() - g_combo_bump_time;
 		if (g_combo_bump_time >= 0 && dt >= 0 && dt < BUMP_TIME) sy = 1.0f + 0.25f * (float)(1.0 - dt / BUMP_TIME);
 		int value = g_combo;
 		float right_x = 24 + digits * 8;	// 数字の並びの中心を枠の中心(x=32)に
@@ -4655,14 +4715,17 @@ void game_update(int don, int katsu) {
 			pr_seek(g_pr_measure);
 			t = g_now;
 		}
-		// 終わりの演出は、最後の音符(または途中で終わった時)から少し間を置いて始める
+		// 終わりの演出は、譜面の終わり(#END)の 1 秒後に始める(TJAPlayer3 と同じ)。最後の音符からは必ず間を置く。
+		// #END がずっと後でも、曲が鳴り終わった(または途中で終わった)時は、そこから少し間を置いて始める
+		const double fx_from = std::max(g_chart.last_time + (0.4 + ENDFX_DELAY) * g_speed, g_chart.end_time + ENDFX_END_DELAY * g_speed);
 		if (g_endfx_t < 0 && !g_chart.notes.empty() && !g_pr &&
-			(t > g_chart.last_time + (0.4 + ENDFX_DELAY) * g_speed || (g_finish_time >= 0 && t >= g_finish_time + ENDFX_DELAY * g_speed))) start_endfx(t);
+			(t > fx_from || (g_finish_time >= 0 && t >= g_finish_time + ENDFX_DELAY * g_speed))) start_endfx(t);
 	}
 	const double real_dt = t > g_real_last ? (t - g_real_last) / g_speed : 0;	// ポーズ中は譜面の時刻が止まるので進まない
 	g_real_last = t;
 	g_finish_real = g_finish_time >= 0 && g_finish_time < t ? g_finish_real + real_dt : 0;
 	g_endfx_real = g_endfx_t >= 0 && g_endfx_t < t ? g_endfx_real + real_dt : 0;
+	if (end_ready()) g_fade_real += real_dt;
 	g_now = t;
 	update_tempo(t);
 	update_anim_beat(t);
@@ -4701,6 +4764,7 @@ void game_update(int don, int katsu) {
 	draw_timed();
 	draw_endfx(t);		// 曲の終わりの演出はいちばん手前
 	draw_practice_info();
+	if (game_fade_alpha() > 0) draw_rect(0, 0, TOP_WIDTH, TOP_HEIGHT, 0x000000, game_fade_alpha());
 }
 
 static int course_text_id(int c) {
@@ -4716,12 +4780,14 @@ static int course_text_id(int c) {
 }
 
 static int g_res_crown = 0;
-static bool g_res_new_record = false, g_res_saved = false;
+static bool g_res_new_record = false, g_res_saved = false, g_res_error = false;
+void game_set_result_error() { g_res_error = true; }
 
 void game_set_result_info(int crown, bool new_record, bool saved) {
 	g_res_crown = crown;
 	g_res_new_record = new_record;
 	g_res_saved = saved;
+	g_res_error = false;
 }
 
 void game_draw_result() {
@@ -4815,7 +4881,10 @@ void game_draw_result() {
 		text_size(tr(TEXT_SCORE), 0.45f, &lw, &lh);
 		ui_crown(24 + lw + 16, cy + 17, 8, g_res_crown);
 	}
-	if (g_res_new_record) {
+	if (g_res_error) {
+		draw_text_fit(180, cy + 9, 0.4f, UI_ACCENT2, "SAVE ERROR", 82, ALIGN_RIGHT);
+	}
+	else if (g_res_new_record) {
 		draw_round_rect(98, cy + 7, 84, 16, 8, UI_ACCENT);
 		draw_text_fit(140, cy + 8.5f, 0.4f, UI_TEXT, "NEW RECORD", 78, ALIGN_CENTER);
 	}
