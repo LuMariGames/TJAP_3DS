@@ -76,6 +76,7 @@ struct Options {
 	int buffer_size;
 	bool autoplay;
 	bool swap;
+	bool touch2;		// タッチ: 触れたまま位置が大きく飛んだら2打目と数える(2本で交互に叩く人向け)
 	bool disp_fps;
 	bool preview;		// 選曲画面で曲を流す
 	double song_speed;	// 曲のはやさ(0.5〜3.0。小数第三位まで)
@@ -99,6 +100,8 @@ struct Options {
 	std::string tone;		//   音色("sd:<フォルダ>")
 	bool tone_random;		//   曲ごとに tone_pool の中から抽選する
 	std::vector<std::string> tone_pool;
+	int tone_volume;		// 音色(ドン・カツ)の音量(0〜100 %)
+	int music_volume;		// 音楽の音量(0〜100 %)
 	bool note_on;			// ノーツのスキンを選んでいる(false = 通常)
 	std::string note_skin;
 	bool note_random;
@@ -134,6 +137,7 @@ void option_save_if_changed();
 
 // 下画面のオプション画面(タッチ操作)
 void option_draw(const touchPosition& tp, u32 kDown);
+void option_apply_volume();	// 設定の音量を音に反映する
 bool option_handle_input();
 bool option_calib_requested();
 bool option_input_pending();	// 数値入力のキーボードを開く予定がある	// オフセット調整の開始がタッチされた(読むと戻る)	// 数値入力のキーボード(描画フレームの外で呼ぶ)。開いたら true
@@ -311,6 +315,10 @@ enum TEXT_KND {
 	TEXT_RANGE_D,
 	TEXT_BG_HOLD,		// #LEVELHOLD
 	TEXT_BG_END,
+	TEXT_TOUCH2,
+	TEXT_TOUCH2_HINT,
+	TEXT_TONE_VOLUME,
+	TEXT_MUSIC_VOLUME,
 	TEXT_NUM,
 };
 

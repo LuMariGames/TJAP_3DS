@@ -58,7 +58,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"ポーズで小節を選んで練習できます\n曲の速さ・しおり・分岐も変えられます(記録なし)", "キーボードを開いています…", "再開時のカウント", "効果音の差し替え", "操作ガイド", "おまかせ", "すべての曲", "差し替えた効果音",
 		"差し替える効果音がありません", "お気に入り", "お気に入りに追加しました", "お気に入りから外しました", "キャラクター", "踊り子", "下", "上", "音色", "ノーツ", "背景", "閉じる", "並べ替え", "フォルダ順", "曲名順",
 		"サブタイトル順", "★が高い順", "★が低い順", "大音符の%s", "良の割合", "大連打の打数", "風船の打数", "くす玉の打数", "%s以上", "%s未満", "%s以下", "ちょうど%s", "%sより多い", "%s以外", "固定",
-		"分岐終了",
+		"分岐終了", "タッチの2打目", "触れたままの2打目を数えます\nON: 2本で交互に叩く人向け\nOFF: 1本で叩く人向け", "音色の音量", "音楽の音量",
 	},
 	{	// EN
 		"ON", "OFF", "Easy", "Normal", "Hard", "Extreme", "Auto", "Note speed", "x1", "x2", "x3", "x4", "Vanish", "Inverse", "Random", "25%",
@@ -87,7 +87,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Custom sound effects", "Button guide", "Random Song", "All songs", "Custom sounds loaded", "No custom sounds found", "Favorites",
 		"Added to favorites", "Removed from favorites", "Character", "Dancers", "Bottom", "Top", "Drum sound", "Notes", "Background", "Close",
 		"Sort", "Folder order", "Title", "Subtitle", "★ High to low", "★ Low to high", "%s (big notes)", "GOOD rate", "Big drumroll hits",
-		"Balloon hits", "Kusudama hits", ">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "locked", "No more branches",
+		"Balloon hits", "Kusudama hits", ">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "locked", "No more branches", "2nd touch hit",
+		"Counts a 2nd hit while still touching\nON: for playing with two styluses\nOFF: for playing with one", "Drum volume", "Music volume",
 	},
 	{	// ES
 		"ON", "OFF", "Fácil", "Normal", "Difícil", "Extremo", "Auto", "Velocidad de notas", "x1", "x2", "x3", "x4", "Invisible", "Inversa",
@@ -120,7 +121,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"No hay sonidos propios", "Favoritos", "Añadida a favoritos", "Quitada de favoritos", "Personaje", "Bailarines", "Abajo", "Arriba",
 		"Sonido del tambor", "Notas", "Fondo", "Cerrar", "Ordenar", "Por carpeta", "Título", "Subtítulo", "★ Mayor a menor", "★ Menor a mayor",
 		"%s (notas grandes)", "Porcentaje de BIEN", "Golpes de redoble grande", "Golpes de globo", "Golpes de kusudama", ">= %s", "< %s",
-		"<= %s", "= %s", "> %s", "!= %s", "fijada", "No hay más ramas",
+		"<= %s", "= %s", "> %s", "!= %s", "fijada", "No hay más ramas", "2.º toque",
+		"Cuenta un 2.º golpe sin soltar la pantalla\nON: si juegas con dos lápices\nOFF: si juegas con uno", "Volumen del tambor",
+		"Volumen de la música",
 	},
 	{	// FR
 		"ON", "OFF", "Facile", "Normal", "Difficile", "Extrême", "Auto", "Vitesse des notes", "x1", "x2", "x3", "x4", "Invisible", "Inversé",
@@ -153,7 +156,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Aucun son perso trouvé", "Favoris", "Ajouté aux favoris", "Retiré des favoris", "Personnage", "Danseurs", "Bas", "Haut",
 		"Son du tambour", "Notes", "Arrière-plan", "Fermer", "Trier", "Par dossier", "Titre", "Sous-titre", "★ Décroissant", "★ Croissant",
 		"%s (grandes notes)", "Taux de BON", "Coups de grand roulement", "Coups de ballon", "Coups de kusudama", ">= %s", "< %s", "<= %s",
-		"= %s", "> %s", "!= %s", "fixée", "Plus de branche",
+		"= %s", "> %s", "!= %s", "fixée", "Plus de branche", "2e frappe tactile",
+		"Compte une 2e frappe sans relâcher l'écran\nON : pour jouer avec deux stylets\nOFF : pour jouer avec un seul", "Volume du tambour",
+		"Volume de la musique",
 	},
 	{	// DE
 		"ON", "OFF", "Einfach", "Normal", "Schwer", "Extrem", "Auto", "Notentempo", "x1", "x2", "x3", "x4", "Unsichtbar", "Umgekehrt", "Zufall",
@@ -186,7 +191,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Keine eigenen Sounds gefunden", "Favoriten", "Zu Favoriten hinzugefügt", "Aus Favoriten entfernt", "Charakter", "Tänzer", "Unten",
 		"Oben", "Trommelklang", "Noten", "Hintergrund", "Schließen", "Sortieren", "Nach Ordner", "Titel", "Untertitel", "★ Absteigend",
 		"★ Aufsteigend", "%s (große Noten)", "GUT-Quote", "Schläge großer Wirbel", "Ballon-Schläge", "Kusudama-Schläge", ">= %s", "< %s",
-		"<= %s", "= %s", "> %s", "!= %s", "fest", "Keine weiteren Zweige",
+		"<= %s", "= %s", "> %s", "!= %s", "fest", "Keine weiteren Zweige", "2. Touch-Schlag",
+		"Zählt einen 2. Schlag ohne Loslassen\nON: beim Spielen mit zwei Stiften\nOFF: beim Spielen mit einem", "Trommellautstärke",
+		"Musiklautstärke",
 	},
 	{	// IT
 		"ON", "OFF", "Facile", "Normale", "Difficile", "Estremo", "Auto", "Velocità note", "x1", "x2", "x3", "x4", "Invisibile", "Invertito",
@@ -217,7 +224,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Nessun suono proprio trovato", "Preferiti", "Aggiunto ai preferiti", "Rimosso dai preferiti", "Personaggio", "Ballerini", "Sotto",
 		"Sopra", "Suono del tamburo", "Note", "Sfondo", "Chiudi", "Ordina", "Per cartella", "Titolo", "Sottotitolo", "★ Decrescente",
 		"★ Crescente", "%s (note grandi)", "Percentuale di BUONO", "Colpi di rullata grande", "Colpi al palloncino", "Colpi al kusudama",
-		">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "fisso", "Nessun altro ramo",
+		">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "fisso", "Nessun altro ramo", "2° colpo touch",
+		"Conta un 2° colpo senza staccare il tocco\nON: se giochi con due pennini\nOFF: se giochi con uno", "Volume del tamburo",
+		"Volume della musica",
 	},
 	{	// PT
 		"ON", "OFF", "Fácil", "Normal", "Difícil", "Extremo", "Auto", "Velocidade das notas", "x1", "x2", "x3", "x4", "Invisível", "Invertido",
@@ -249,7 +258,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Nenhum som próprio encontrado", "Favoritos", "Adicionada aos favoritos", "Removida dos favoritos", "Personagem", "Dançarinos",
 		"Embaixo", "Em cima", "Som do tambor", "Notas", "Fundo", "Fechar", "Ordenar", "Por pasta", "Título", "Subtítulo", "★ Maior a menor",
 		"★ Menor a maior", "%s (notas grandes)", "Taxa de BOM", "Batidas do rufar grande", "Batidas no balão", "Batidas no kusudama", ">= %s",
-		"< %s", "<= %s", "= %s", "> %s", "!= %s", "fixo", "Não há mais ramos",
+		"< %s", "<= %s", "= %s", "> %s", "!= %s", "fixo", "Não há mais ramos", "2.º toque",
+		"Conta um 2.º toque sem soltar a tela\nON: para jogar com duas canetas\nOFF: para jogar com uma", "Volume do tambor", "Volume da música",
 	},
 	{	// NL
 		"ON", "OFF", "Makkelijk", "Normaal", "Moeilijk", "Extreem", "Auto", "Nootsnelheid", "x1", "x2", "x3", "x4", "Onzichtbaar", "Omgekeerd",
@@ -280,7 +290,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Eigen geluiden geladen", "Geen eigen geluiden gevonden", "Favorieten", "Toegevoegd aan favorieten", "Verwijderd uit favorieten",
 		"Personage", "Dansers", "Onder", "Boven", "Trommelgeluid", "Noten", "Achtergrond", "Sluiten", "Sorteren", "Op map", "Titel",
 		"Ondertitel", "★ Aflopend", "★ Oplopend", "%s (grote noten)", "GOED-percentage", "Slagen grote roffel", "Ballonslagen",
-		"Kusudama-slagen", ">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "vast", "Geen takken meer",
+		"Kusudama-slagen", ">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "vast", "Geen takken meer", "2e aanraakslag",
+		"Telt een 2e slag zonder los te laten\nON: voor spelen met twee styluspennen\nOFF: voor spelen met één", "Trommelvolume", "Muziekvolume",
 	},
 	{	// RU
 		"ON", "OFF", "Легко", "Нормально", "Сложно", "Экстрим", "Авто", "Скорость нот", "x1", "x2", "x3", "x4", "Невидимые", "Наоборот",
@@ -310,7 +321,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Свои звуки не найдены", "Избранное", "Добавлено в избранное", "Удалено из избранного", "Персонаж", "Танцоры", "Снизу", "Сверху",
 		"Звук барабана", "Ноты", "Фон", "Закрыть", "Сортировка", "По папкам", "Название", "Подзаголовок", "★ По убыванию", "★ По возрастанию",
 		"%s (большие ноты)", "Доля ХОРОШО", "Удары большой дроби", "Удары по шару", "Удары по кусудаме", ">= %s", "< %s", "<= %s", "= %s",
-		"> %s", "!= %s", "закреплено", "Веток больше нет",
+		"> %s", "!= %s", "закреплено", "Веток больше нет", "2-й удар касанием",
+		"Считает 2-й удар без отпускания экрана\nON: для игры двумя стилусами\nOFF: для игры одним", "Громкость барабана", "Громкость музыки",
 	},
 	{	// ZH
 		"ON", "OFF", "简单", "普通", "困难", "魔王", "自动", "音符速度", "x1", "x2", "x3", "x4", "隐身", "反转", "随机", "25%", "50%", "语言", "日本語", "English",
@@ -326,7 +338,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"只能看见判定框周围\n连击越多可见范围越小", "25秒后演奏结束\n打出良・可可以延长时间", "与计时相同\n但时间更难延长", "可会变成不可", "可会变成良", "每个音符的流动速度\n都不相同", "部分音符会变成炸弹\n请不要敲炸弹",
 		"打得好曲子会变快(最多2倍)\n失误会慢慢恢复原速", "在没有音符的地方敲击\n会算作不可", "暂停时可选择小节练习\n可改变曲速・书签・分歧(不记录成绩)", "正在打开键盘…", "继续时倒数", "替换音效", "按键说明", "随机歌曲", "全部",
 		"已替换的音效", "没有可替换的音效", "收藏", "已加入收藏", "已取消收藏", "角色", "舞者", "下方", "上方", "鼓声音色", "音符", "背景", "关闭", "排序", "文件夹顺序", "曲名", "副标题", "★从高到低",
-		"★从低到高", "大音符的%s", "良的比例", "大连打的打数", "气球的打数", "彩球的打数", "%s以上", "未满%s", "%s以下", "正好%s", "大于%s", "%s以外", "固定", "之后没有分歧",
+		"★从低到高", "大音符的%s", "良的比例", "大连打的打数", "气球的打数", "彩球的打数", "%s以上", "未满%s", "%s以下", "正好%s", "大于%s", "%s以外", "固定", "之后没有分歧", "触摸第2击",
+		"按住屏幕时计算第2击\nON: 适合用两支笔交替敲打\nOFF: 适合用一支笔敲打", "鼓声音量", "音乐音量",
 	},
 	{	// TW
 		"ON", "OFF", "簡單", "普通", "困難", "魔王", "自動", "音符速度", "x1", "x2", "x3", "x4", "隱身", "反轉", "隨機", "25%", "50%", "語言", "日本語", "English",
@@ -342,7 +355,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"只能看見判定框周圍\n連擊越多可見範圍越小", "25秒後演奏結束\n打出良・可可以延長時間", "與計時相同\n但時間更難延長", "可會變成不可", "可會變成良", "每個音符的流動速度\n都不相同", "部分音符會變成炸彈\n請不要敲炸彈",
 		"打得好曲子會變快(最多2倍)\n失誤會慢慢恢復原速", "在沒有音符的地方敲擊\n會算作不可", "暫停時可選擇小節練習\n可改變曲速・書籤・分歧(不記錄成績)", "正在開啟鍵盤…", "繼續時倒數", "替換音效", "按鍵說明", "隨機歌曲", "全部",
 		"已替換的音效", "沒有可替換的音效", "收藏", "已加入收藏", "已取消收藏", "角色", "舞者", "下方", "上方", "鼓聲音色", "音符", "背景", "關閉", "排序", "資料夾順序", "曲名", "副標題", "★由高到低",
-		"★由低到高", "大音符的%s", "良的比例", "大連打的打數", "氣球的打數", "彩球的打數", "%s以上", "未滿%s", "%s以下", "正好%s", "大於%s", "%s以外", "固定", "之後沒有分歧",
+		"★由低到高", "大音符的%s", "良的比例", "大連打的打數", "氣球的打數", "彩球的打數", "%s以上", "未滿%s", "%s以下", "正好%s", "大於%s", "%s以外", "固定", "之後沒有分歧", "觸控第2擊",
+		"按住螢幕時計算第2擊\nON: 適合用兩支筆交替敲打\nOFF: 適合用一支筆敲打", "鼓聲音量", "音樂音量",
 	},
 	{	// KO
 		"ON", "OFF", "쉬움", "보통", "어려움", "귀신", "자동", "노트 속도", "x1", "x2", "x3", "x4", "스텔스", "반대로", "랜덤", "25%", "50%", "언어", "日本語", "English",
@@ -361,7 +375,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"음표가 없는 곳을 치면\n에구가 됩니다", "일시정지에서 마디를 골라 연습\n곡 속도・책갈피・분기 변경 가능(기록 없음)", "키보드를 여는 중…", "재개 시 카운트", "효과음 교체", "버튼 안내", "랜덤 곡", "전체",
 		"교체한 효과음", "교체할 효과음이 없습니다", "즐겨찾기", "즐겨찾기에 추가했습니다", "즐겨찾기에서 삭제했습니다", "캐릭터", "댄서", "아래", "위", "북 음색", "음표", "배경", "닫기", "정렬", "폴더 순",
 		"곡명 순", "부제목 순", "★ 높은 순", "★ 낮은 순", "큰 음표 %s", "얼쑤 비율", "큰 연타 수", "풍선 타수", "박 타수", "%s 이상", "%s 미만", "%s 이하", "정확히 %s", "%s 초과",
-		"%s 이외", "고정", "이후 분기 없음",
+		"%s 이외", "고정", "이후 분기 없음", "터치 2번째 타격", "누른 채로 2번째 타격을 셉니다\nON: 펜 2개로 번갈아 칠 때\nOFF: 펜 1개로 칠 때", "북소리 음량", "음악 음량",
 	},
 };
 
@@ -419,6 +433,7 @@ void option_init_default() {
 	g_opt.buffer_size = DEFAULT_BUFFER_SIZE;
 	g_opt.autoplay = false;
 	g_opt.swap = false;
+	g_opt.touch2 = true;
 	g_opt.disp_fps = false;
 	g_opt.preview = true;
 	g_opt.resume_count = true;
@@ -443,6 +458,7 @@ void option_init_default() {
 	g_opt.tone_on = g_opt.tone_random = false;
 	g_opt.tone.clear();
 	g_opt.tone_pool.clear();
+	g_opt.tone_volume = g_opt.music_volume = 100;
 	g_opt.note_on = g_opt.note_random = g_opt.bg_on = g_opt.bg_random = false;
 	g_opt.note_skin.clear(); g_opt.bg_skin.clear();
 	g_opt.note_pool.clear(); g_opt.bg_pool.clear();
@@ -468,6 +484,8 @@ static void sanitize() {
 	if (g_opt.lang < 0 || g_opt.lang >= LANG_NUM) g_opt.lang = LANG_JP;
 	if (g_opt.buffer_size < MIN_BUFFER_SIZE) g_opt.buffer_size = MIN_BUFFER_SIZE;
 	if (g_opt.buffer_size > MAX_BUFFER_SIZE) g_opt.buffer_size = MAX_BUFFER_SIZE;
+	if (g_opt.tone_volume < 0 || g_opt.tone_volume > 100) g_opt.tone_volume = 100;
+	if (g_opt.music_volume < 0 || g_opt.music_volume > 100) g_opt.music_volume = 100;
 	if (!(g_opt.speed >= 0.5 && g_opt.speed <= 10.0)) g_opt.speed = 1.0;
 	if (!(g_opt.random >= 0 && g_opt.random <= 1.0)) g_opt.random = 0;
 	if (!(g_opt.offset >= -10.0 && g_opt.offset <= 10.0)) g_opt.offset = 0;
@@ -525,6 +543,7 @@ void option_load() {
 	option_init_default();
 
 	std::string raw;
+	recover_file(SETTING_FILE);
 	json_t* root = read_whole_file(SETTING_FILE, raw, 1024 * 1024) ? json_parse_safe(raw) : NULL;
 	if (root != NULL && !json_is_object(root)) { json_decref(root); root = NULL; }
 	if (root == NULL && file_exists(SETTING_FILE)) keep_backup(SETTING_FILE);	// 書き換えに失敗した設定を、初期値で上書きしてなくさない
@@ -536,6 +555,7 @@ void option_load() {
 		g_opt.buffer_size = json_get_int(root, "buffer_size", g_opt.buffer_size);
 		g_opt.autoplay = json_get_bool(root, "isAuto", g_opt.autoplay);
 		g_opt.swap = json_get_bool(root, "isSwap", g_opt.swap);
+		g_opt.touch2 = json_get_bool(root, "touchSecondHit", g_opt.touch2);
 		g_opt.disp_fps = json_get_bool(root, "dispFps", g_opt.disp_fps);
 		g_opt.preview = json_get_bool(root, "preview", g_opt.preview);
 		g_opt.resume_count = json_get_bool(root, "resumeCount", g_opt.resume_count);
@@ -564,6 +584,8 @@ void option_load() {
 		g_opt.tone = json_get_string(root, "tone", g_opt.tone);
 		g_opt.tone_random = json_get_bool(root, "toneRandom", g_opt.tone_random);
 		json_get_strings(root, "tonePool", g_opt.tone_pool);
+		g_opt.tone_volume = json_get_int(root, "toneVolume", g_opt.tone_volume);
+		g_opt.music_volume = json_get_int(root, "musicVolume", g_opt.music_volume);
 		g_opt.note_on = json_get_bool(root, "noteOn", g_opt.note_on);
 		g_opt.note_skin = json_get_string(root, "noteSkin", g_opt.note_skin);
 		g_opt.note_random = json_get_bool(root, "noteRandom", g_opt.note_random);
@@ -608,7 +630,7 @@ void option_load() {
 static bool options_equal(const Options& a, const Options& b) {
 
 	if (a.lang != b.lang || a.buffer_size != b.buffer_size || a.autoplay != b.autoplay ||
-		a.swap != b.swap || a.disp_fps != b.disp_fps || a.preview != b.preview || a.resume_count != b.resume_count || a.exse != b.exse || a.disp_key_guide != b.disp_key_guide || a.practice != b.practice || a.song_speed != b.song_speed || a.disp_title != b.disp_title || a.disp_progress != b.disp_progress || a.title_top != b.title_top || a.progress_top != b.progress_top || a.disp_judge_count != b.disp_judge_count || a.judge_top != b.judge_top || a.branch_guide != b.branch_guide || a.disp_senote != b.disp_senote || a.note_anim != b.note_anim || a.disp_don != b.disp_don || a.char_skin != b.char_skin || a.disp_dancer != b.disp_dancer || a.dancer_skin != b.dancer_skin || a.char_random != b.char_random || a.dancer_random != b.dancer_random || a.char_pool != b.char_pool || a.dancer_pool != b.dancer_pool || a.tone_on != b.tone_on || a.tone != b.tone || a.tone_random != b.tone_random || a.tone_pool != b.tone_pool ||
+		a.swap != b.swap || a.touch2 != b.touch2 || a.disp_fps != b.disp_fps || a.preview != b.preview || a.resume_count != b.resume_count || a.exse != b.exse || a.disp_key_guide != b.disp_key_guide || a.practice != b.practice || a.song_speed != b.song_speed || a.disp_title != b.disp_title || a.disp_progress != b.disp_progress || a.title_top != b.title_top || a.progress_top != b.progress_top || a.disp_judge_count != b.disp_judge_count || a.judge_top != b.judge_top || a.branch_guide != b.branch_guide || a.disp_senote != b.disp_senote || a.note_anim != b.note_anim || a.disp_don != b.disp_don || a.char_skin != b.char_skin || a.disp_dancer != b.disp_dancer || a.dancer_skin != b.dancer_skin || a.char_random != b.char_random || a.dancer_random != b.dancer_random || a.char_pool != b.char_pool || a.dancer_pool != b.dancer_pool || a.tone_on != b.tone_on || a.tone != b.tone || a.tone_random != b.tone_random || a.tone_pool != b.tone_pool || a.tone_volume != b.tone_volume || a.music_volume != b.music_volume ||
 		a.note_on != b.note_on || a.note_skin != b.note_skin || a.note_random != b.note_random || a.note_pool != b.note_pool || a.bg_on != b.bg_on || a.bg_skin != b.bg_skin || a.bg_random != b.bg_random || a.bg_pool != b.bg_pool || a.shinuchi != b.shinuchi || a.player != b.player || a.special != b.special || a.last_song != b.last_song || a.song_sort != b.song_sort || a.random != b.random || a.speed != b.speed ||
 		a.offset != b.offset || a.judge_perfect != b.judge_perfect || a.judge_nice != b.judge_nice || a.judge_bad != b.judge_bad) return false;
 	for (int i = 0; i < KEYMAP_NUM; i++) if (a.keymap[i] != b.keymap[i]) return false;
@@ -626,6 +648,7 @@ void option_save_if_changed() {
 	json_object_set_new(root, "isAuto", json_boolean(g_opt.autoplay));
 	json_object_set_new(root, "isStelth", json_boolean((g_opt.special & SPECIAL_BIT(SPECIAL_STEALTH)) != 0));
 	json_object_set_new(root, "isSwap", json_boolean(g_opt.swap));
+	json_object_set_new(root, "touchSecondHit", json_boolean(g_opt.touch2));
 	json_object_set_new(root, "dispFps", json_boolean(g_opt.disp_fps));
 	json_object_set_new(root, "preview", json_boolean(g_opt.preview));
 	json_object_set_new(root, "resumeCount", json_boolean(g_opt.resume_count));
@@ -647,6 +670,8 @@ void option_save_if_changed() {
 	json_object_set_new(root, "dancerSkin", json_string(g_opt.dancer_skin.c_str()));
 	json_object_set_new(root, "charRandom", json_boolean(g_opt.char_random));
 	json_object_set_new(root, "dancerRandom", json_boolean(g_opt.dancer_random));
+	json_object_set_new(root, "toneVolume", json_integer(g_opt.tone_volume));
+	json_object_set_new(root, "musicVolume", json_integer(g_opt.music_volume));
 	json_object_set_new(root, "toneOn", json_boolean(g_opt.tone_on));
 	json_object_set_new(root, "tone", json_string(g_opt.tone.c_str()));
 	json_object_set_new(root, "toneRandom", json_boolean(g_opt.tone_random));
@@ -684,13 +709,13 @@ void option_save_if_changed() {
 	json_object_set_new(root, "judge_range_bad", json_integer(lround(g_opt.judge_bad * 1000)));
 
 	// 一時ファイルに書いてから置き換える(書き込み途中で電源が切れても設定ファイルが壊れないように)
-	const char* tmp = SETTING_FILE ".tmp";
-	if (json_dump_file(root, tmp, 0) == 0) {
-		remove(SETTING_FILE);
-		if (rename(tmp, SETTING_FILE) == 0) {
+	char* text = json_dumps(root, 0);
+	if (text != NULL) {
+		if (write_file_safe(SETTING_FILE, text)) {
 			g_saved = g_opt;
 			g_saved_valid = true;
 		}
+		free(text);
 	}
 	json_decref(root);
 }
@@ -709,7 +734,7 @@ void option_save_if_changed() {
 #define SB_BTN_H  16.0f
 #define SB_TOP    (TAB_H + 4)
 #define SB_BOTTOM (BOTTOM_HEIGHT - 4.0f)
-#define DETAIL_ROWS 15
+#define DETAIL_ROWS 18
 static float g_row_off = 0;		// 項目のスクロール量(今のページ)
 static float g_detail_scroll = 0;	// 詳細タブのスクロール量
 static float g_disp_scroll = 0;		// 表示タブのスクロール量
@@ -739,7 +764,7 @@ static bool input_number(int max_digits, bool dot, bool minus, const char* hint,
 }
 
 // ---- 数値入力のキーボードは描画フレームの外で開く(フレームの途中で開くと固まる)
-enum NUM_FIELD { NF_NONE = -1, NF_BUFFER, NF_SPEED, NF_SONG_SPEED, NF_OFFSET, NF_JUDGE0, NF_JUDGE1, NF_JUDGE2 };
+enum NUM_FIELD { NF_NONE = -1, NF_BUFFER, NF_SPEED, NF_SONG_SPEED, NF_OFFSET, NF_JUDGE0, NF_JUDGE1, NF_JUDGE2, NF_TONE_VOL, NF_MUSIC_VOL };
 static int g_num_req = NF_NONE;
 static bool g_calib_req = false;
 bool option_input_pending() { return g_num_req != NF_NONE; }
@@ -751,6 +776,11 @@ std::string song_speed_text(double v) {
 	std::string s = b;
 	for (int i = 0; i < 2 && s.back() == '0'; i++) s.pop_back();
 	return s;
+}
+
+void option_apply_volume() {
+	audio_set_tone_volume(g_opt.tone_volume / 100.0f);
+	audio_set_music_volume(g_opt.music_volume / 100.0f);
 }
 
 bool option_handle_input() {
@@ -772,6 +802,17 @@ bool option_handle_input() {
 			g_opt.buffer_size = b;
 		}
 		break;
+	case NF_TONE_VOL:
+	case NF_MUSIC_VOL: {
+		int& vol = f == NF_TONE_VOL ? g_opt.tone_volume : g_opt.music_volume;
+		snprintf(hint, sizeof(hint), "%s (0 - 100)", tr(f == NF_TONE_VOL ? TEXT_TONE_VOLUME : TEXT_MUSIC_VOLUME));
+		snprintf(init, sizeof(init), "%d", vol);
+		if (input_number(3, false, false, hint, init, &v)) {
+			vol = v < 0 ? 0 : v > 100 ? 100 : (int)v;
+			option_apply_volume();
+		}
+		break;
+	}
 	case NF_SPEED:
 		snprintf(hint, sizeof(hint), "%s (0.5 - 10)", tr(TEXT_SPEED));
 		snprintf(init, sizeof(init), "%g", g_opt.speed);
@@ -885,6 +926,30 @@ static void row_value(int row, const char* label, const char* value, bool* touch
 	*touch_reset = ui_button(CTRL_X + vw + 6, y, CTRL_W - vw - 6, 24, tr(TEXT_RESET), false, tp, kDown, 0.42f);
 }
 
+// ラベル + [-] 音量 [+](10% ずつ。数字のタッチで入力)
+static void row_volume(int row, const char* label, int* vol, bool tone, bool* touch_value, const touchPosition& tp, u32 kDown) {
+
+	const float y = ROW_Y0 + ROW_STEP * row - g_row_off, bw = 36, vw = CTRL_W - (bw + 6) * 2;
+	draw_text_fit(10, y + 5, OPT_TEXT_SIZE, UI_TEXT, label, CTRL_X - 16);
+	draw_round_rect(CTRL_X + bw + 6, y, vw, 24, 12, UI_PANEL);
+	char buf[16];
+	snprintf(buf, sizeof(buf), "%d%%", *vol);
+	draw_text(CTRL_X + CTRL_W / 2, y + 4, 0.5f, UI_TEXT, buf, ALIGN_CENTER);
+	*touch_value = (kDown & KEY_TOUCH) && hit_click(tp, CTRL_X + bw + 6, y - 3, vw, 30);
+	for (int i = 0; i < 2; i++) {
+		const float x = i ? CTRL_X + CTRL_W - bw : CTRL_X;
+		draw_round_rect(x, y, bw, 24, 10, UI_PANEL_HI);
+		draw_rect(x + bw / 2 - 5, y + 11, 10, 2, UI_TEXT);
+		if (i) draw_rect(x + bw / 2 - 1, y + 7, 2, 10, UI_TEXT);
+		if ((kDown & KEY_TOUCH) && hit_rect(tp, x, y - 3, bw, 30)) {
+			const int nv = i ? (*vol / 10 + 1) * 10 : (*vol + 9) / 10 * 10 - 10;
+			*vol = nv < 0 ? 0 : nv > 100 ? 100 : nv;
+			option_apply_volume();
+			se_play(tone ? SOUND_DON : SOUND_CLICK);	// 音色は、変えた音量のドンで確かめる
+		}
+	}
+}
+
 // 言語の名前を描く(簡体字と韓国語は画像)
 static void draw_lang_name(int lang, float cx, float y, float size, int color, float max_w, float alpha = 1.0f) {
 	if (lang == LANG_ZH || lang == LANG_KO) {
@@ -995,7 +1060,8 @@ static SkinOpt skin_opt(int k) {
 	default: return { &g_opt.tone_on, &g_opt.tone_random, &g_opt.tone, &g_opt.tone_pool, &tones(), TEXT_SCORE_NORMAL };
 	}
 }
-static void skin_menu_open(int k) {	// SD に置いたばかりのスキンも出すように、一覧を作り直す
+static void skin_menu_open(int k) {
+	BgHold hold;	// SD に置いたばかりのスキンも出すように、一覧を作り直す
 	switch (k) {
 	case SK_CHAR: donchan_list_skins(); break;
 	case SK_DANCER: dancer_list_skins(); break;
@@ -1008,6 +1074,7 @@ static void skin_menu_open(int k) {	// SD に置いたばかりのスキンも�
 }
 // 選んだスキンをその場で読む(書き直したスキンも、選び直せば読み直す)。読めなければ理由を返す
 static std::string skin_apply(int k) {
+	BgHold hold;
 	switch (k) {
 	case SK_CHAR: donchan_free(); donchan_load(g_opt.char_skin); return donchan_error();
 	case SK_DANCER: dancer_free(); dancer_load(g_opt.dancer_skin); return dancer_error();
@@ -1116,6 +1183,7 @@ static void skin_menu(const touchPosition& tp, u32 kDown) {
 				bool any = false;
 				for (const SkinEntry& e : list) if (std::find(pool.begin(), pool.end(), e.id) != pool.end()) any = true;
 				if (now && !any) { pool.clear(); for (const SkinEntry& e : list) pool.push_back(e.id); }
+				BgHold hold;
 				if (kind == SK_NOTE) note_apply();
 				else if (kind == SK_BG) bgskin_apply();
 				else if (kind == SK_TONE && !now) tone_apply();
@@ -1128,6 +1196,7 @@ static void skin_menu(const touchPosition& tp, u32 kDown) {
 					for (const SkinEntry& e : list) if (std::find(pool.begin(), pool.end(), e.id) != pool.end()) c++;
 					if (c > 1) pool.erase(it);	// 1 つは残す
 				}
+				BgHold hold;
 				if (kind == SK_NOTE) note_apply();	// 外したものが出ていたら、残りから選び直す
 				else if (kind == SK_BG) bgskin_apply();
 				break;
@@ -1407,14 +1476,27 @@ void option_draw(const touchPosition& tp, u32 kDown_in) {
 			t = row_choices(11, tr(TEXT_KEY_GUIDE), n, on, 2, tp, kDown);
 			if (t >= 0) g_opt.disp_key_guide = (t == 1);
 		}
-		skin_row(12, TEXT_TONE, SK_TONE, tp, kDown);	// 音色(ドン・カツの音)
+		{	// 触れたまま位置が飛んだ時の2打目を数えるか。切り替えたら、どちらが向いているかを上画面に出す
+			const char* n[] = { tr(TEXT_OFF), tr(TEXT_ON) };
+			bool on[] = { !g_opt.touch2, g_opt.touch2 };
+			t = row_choices(12, tr(TEXT_TOUCH2), n, on, 2, tp, kDown);
+			if (t >= 0 && g_opt.touch2 != (t == 1)) {
+				g_opt.touch2 = (t == 1);
+				select_toast(tr(TEXT_TOUCH2_HINT), 4.0);
+			}
+		}
+		skin_row(13, TEXT_TONE, SK_TONE, tp, kDown);	// 音色(ドン・カツの音)
+		row_volume(14, tr(TEXT_TONE_VOLUME), &g_opt.tone_volume, true, &tv, tp, kDown);
+		if (tv) g_num_req = NF_TONE_VOL;
+		row_volume(15, tr(TEXT_MUSIC_VOLUME), &g_opt.music_volume, false, &tv, tp, kDown);
+		if (tv) g_num_req = NF_MUSIC_VOL;
 		{	// 効果音の差し替え(SE_THEME_DIR)。切り替えたらすぐ読み直す
 			const char* n[] = { tr(TEXT_OFF), tr(TEXT_ON) };
 			bool on[] = { !g_opt.exse, g_opt.exse };
-			t = row_choices(13, tr(TEXT_EXSE), n, on, 2, tp, kDown);
+			t = row_choices(16, tr(TEXT_EXSE), n, on, 2, tp, kDown);
 			if (t >= 0 && g_opt.exse != (t == 1)) {
 				g_opt.exse = (t == 1);
-				audio_reload_se(g_opt.exse);
+				{ BgHold hold; audio_reload_se(g_opt.exse); }
 				if (g_opt.exse) {	// 読めたファイル名(無ければその旨)を上画面に出す
 					const char* names[32];
 					int n = se_theme_loaded(names, 32);
@@ -1438,7 +1520,7 @@ void option_draw(const touchPosition& tp, u32 kDown_in) {
 		}
 
 		snprintf(buf, sizeof(buf), "%d", g_opt.buffer_size);
-		row_value(14, tr(TEXT_BUFFERSIZE), buf, &tv, &trs, tp, kDown);
+		row_value(17, tr(TEXT_BUFFERSIZE), buf, &tv, &trs, tp, kDown);
 		if (tv) g_num_req = NF_BUFFER;
 		if (trs) g_opt.buffer_size = DEFAULT_BUFFER_SIZE;
 		break;
