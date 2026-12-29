@@ -32,5 +32,11 @@ json_t* json_parse_safe(const std::string& raw);
 // 読めなかったファイルを <path>.bak に残す(この後、作り直して上書きする時のため)
 void keep_backup(const std::string& path);
 
+// 一時ファイルに書いてから置き換える(書いている途中で電源が切れても、前の内容か新しい内容のどちらかが残る)。
+// 失敗したら何度か試す。between は、大きなファイルを書く合間に呼ぶ(曲の読み込みに順番を譲るなど)
+bool write_file_safe(const std::string& path, const std::string& data, void (*between)() = NULL);
+// 置き換えの途中(古い方を消した後)で終わっていたら、一時ファイルから戻す
+void recover_file(const std::string& path);
+
 std::string path_join(const std::string& dir, const std::string& name);
 bool file_exists(const std::string& path);
