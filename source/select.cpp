@@ -296,6 +296,27 @@ static bool cache_valid(const std::string& raw) {
 	return raw.compare(raw.size() - LEN + 2, 9, b) == 0;
 }
 
+// ---- キーボードを開く間は、裏の処理をすべて止める(SD カードや CPU を取り合うと、開くまでに数秒かかる)
+static volatile bool g_bg_quit = false;
+static volatile int g_bg_hold = 0;			// 止めておくように頼まれている数(メインのスレッドだけが変える)
+static volatile bool g_bg_paused = false;	// 演奏中(読み込み・演奏・結果の画面)は止める
+static __thread bool t_is_bg = false;		// 裏の確認のスレッド(同じ処理をメインから呼ぶ時は待たない)
+static volatile bool g_bg_waiting = false;	// 裏の確認が止まって待っている
+
+void select_bg_hold(bool hold) {
+	g_bg_hold = g_bg_hold + (hold ? 1 : -1);
+	score_loader_block(g_bg_hold > 0);
+}
+BgHold::BgHold() { select_bg_hold(true); }
+BgHold::~BgHold() { select_bg_hold(false); }
+
+// 裏の長い処理の途中で呼ぶ。止めている間はここで待つ
+static void bg_gate() {
+	if (!t_is_bg) return;
+	while ((g_bg_hold > 0 || g_bg_paused) && !g_bg_quit) { g_bg_waiting = true; svcSleepThread(5 * 1000 * 1000LL); }
+	g_bg_waiting = false;
+}
+
 static void cache_load(const std::string& root) {
 
 	g_cache.clear();
@@ -303,6 +324,7 @@ static void cache_load(const std::string& root) {
 	g_cache_genres.clear();
 	g_cache_root.clear();
 	std::string raw;
+	recover_file(CACHE_FILE);
 	if (!read_whole_file(CACHE_FILE, raw, 8 * 1024 * 1024) || !cache_valid(raw)) return;	// 作り直す
 	std::vector<std::string> lines;
 	split_lines(raw, lines);
@@ -315,6 +337,7 @@ static void cache_load(const std::string& root) {
 	}
 
 	for (size_t i = 2; i < lines.size(); i++) {
+		bg_gate();
 		std::vector<std::string> f = split(lines[i], '\t');
 		if (f.size() == 2 && f[0] == "R") {	// 曲フォルダ直下にあるもの: R name
 			g_cache_root.push_back(f[1]);
@@ -367,16 +390,18 @@ static void cache_load(const std::string& root) {
 	}
 }
 
+static void cache_write_gate();
 static void cache_save(const std::string& root, const std::vector<CacheEntry>& entries, const std::vector<Genre>& genres, const std::vector<std::string>& root_items) {
 
-	std::string tmp = std::string(CACHE_FILE) + ".tmp";
-	FILE* fp = fopen(tmp.c_str(), "wb");
-	if (fp == NULL) return;
+	std::string out;
+	out.reserve(entries.size() * 256 + 4096);
 	uint32_t sum = cache_sum(NULL, 0);
 	auto put = [&](const std::string& l) {	// 1 行書く
+		bg_gate();
 		const std::string t = l + "\n";
 		sum = cache_sum(t.data(), t.size(), sum);
-		return fwrite(t.data(), 1, t.size(), fp) == t.size();
+		out += t;
+		return true;
 	};
 	const std::string T = "\t";
 	bool ok = put(CACHE_MAGIC) && put(root);
@@ -402,13 +427,11 @@ static void cache_save(const std::string& root, const std::vector<CacheEntry>& e
 		for (int c = 0; c < COURSE_NUM; c++) { if (c) ds += '\x1f'; ds += cache_field(s.designer[c]); }
 		ok = put(l + T + cache_field(s.uid) + T + cache_field(s.maker) + T + ds + T + std::to_string(s.genre) + T + cache_field(s.loc));
 	}
-	if (ok) ok = fprintf(fp, "E\t%08lx\n", (unsigned long)sum) > 0;
-	if (fclose(fp) != 0) ok = false;
-	if (ok) {
-		remove(CACHE_FILE);
-		ok = rename(tmp.c_str(), CACHE_FILE) == 0;
-	}
-	if (!ok) remove(tmp.c_str());
+	if (!ok) return;
+	char e[16];
+	snprintf(e, sizeof(e), "E\t%08lx\n", (unsigned long)sum);
+	out += e;
+	write_file_safe(CACHE_FILE, out, cache_write_gate);	// 試聴の曲が途切れないように、少し書くごとに譲る
 }
 
 static std::vector<CacheEntry> g_cache_out;		// 今回の走査結果(次回用)
@@ -500,6 +523,7 @@ static std::string read_unique_id(const std::string& dir);
 
 // 裏で確かめている時に、曲の読み込みと SD カードを取り合わないように待つ(false なら中止)
 static bool (*g_scan_yield)() = NULL;
+static void cache_write_gate() { if (g_scan_yield) g_scan_yield(); }
 
 static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressFn progress) {
 	if (g_scan_yield && !g_scan_yield()) {
@@ -511,6 +535,13 @@ static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressF
 
 	std::vector<DirEntry> entries;
 	{ SCANLOG_BEGIN; bool ok = list_dir(dir, entries); SCANLOG_END(0); if (!ok) return; }
+
+	// 成績の書き換えの途中で電源が切れていたら、一時ファイルから戻す(一覧を読んだついでなので、余分に読まない)
+	for (size_t i = 0; i < entries.size(); i++) {
+		static const std::string EXT = ".score.ini.tmp";
+		const std::string& n = entries[i].name;
+		if (n.size() > EXT.size() && n.compare(n.size() - EXT.size(), EXT.size(), EXT) == 0) recover_file(path_join(dir, n.substr(0, n.size() - 4)));
+	}
 
 	std::vector<std::string> subdirs;
 	std::vector<DirEntry> files;
@@ -539,11 +570,13 @@ static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressF
 	}
 
 	// ジャンルのフォルダの中のジャンルのフォルダは、入れ子のジャンルにする(TJAPlayer3 / OpenTaiko の BOX の中の BOX)
+	bg_gate();
 	if (gkind != GF_NONE && depth > 0) { SCANLOG_BEGIN; genre = load_genre(dir, gkind, gfile, genre); SCANLOG_END(2); }
 
 	std::sort(files.begin(), files.end(), [](const DirEntry& a, const DirEntry& b) { return a.name < b.name; });
 	std::sort(subdirs.begin(), subdirs.end());
 
+	int misses = 0;		// このフォルダで中身を読んだ譜面の数
 	for (size_t i = 0; i < files.size() && (*S).size() < MAX_SONGS; i++) {
 		SongEntry s;
 		s.dir = dir;
@@ -558,6 +591,12 @@ static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressF
 			}
 		}
 		if (!found) {
+			// 1 つのフォルダに譜面が多い時も、曲の読み込みに順番を譲る(1 つ目はフォルダに入る時に譲ってある)
+			if (misses++ > 0 && g_scan_yield && !g_scan_yield()) {
+				g_scan_abort = true;
+				return;
+			}
+			bg_gate();
 			g_cache_miss++;
 			SCANLOG_BEGIN;
 			found = tja_scan(s);
@@ -566,7 +605,7 @@ static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressF
 		// OpenTaiko の曲の ID(.tcm/.tct が参照する)。uniqueID.json を後から置いた時のため、ID が無ければキャッシュがあっても読む
 		// キャッシュに ID があればそれを使う(毎回読むと、曲の多いフォルダでは起動が遅くなる)
 		if (found && has_uid && s.uid.empty()) {
-			if (!uid_read) { SCANLOG_BEGIN; dir_uid = read_unique_id(dir); uid_read = true; SCANLOG_END(1); }
+			if (!uid_read) { bg_gate(); SCANLOG_BEGIN; dir_uid = read_unique_id(dir); uid_read = true; SCANLOG_END(1); }
 			s.uid = dir_uid;
 		}
 		s.genre = genre;
@@ -710,7 +749,7 @@ void select_relocalize() {
 // 一覧ができた後の仕上げ(タワーの参照先、並べ替え、曲数、成績の入れ物)
 // 言語に合わせた曲名と並べ替え(重いので、少しずつ写す一覧は裏のスレッドで済ませておく)
 static void prepare_list(std::vector<SongEntry>& songs, std::vector<Genre>& genres) {
-	for (size_t i = 0; i < songs.size(); i++) song_localize(songs[i]);
+	for (size_t i = 0; i < songs.size(); i++) { bg_gate(); song_localize(songs[i]); }
 	for (size_t i = 0; i < genres.size(); i++) {
 		Genre& g = genres[i];
 		if (!g.name_base.empty()) g.name = loc_pick(g.name_loc, 'T', g.name_base, false);
@@ -778,16 +817,12 @@ bool select_load_cache() {
 }
 
 static Thread g_bg_thread = NULL;
-static volatile bool g_bg_done = false, g_bg_quit = false;
+static volatile bool g_bg_done = false;
 static bool g_bg_changed = false;
 static std::vector<SongEntry> g_bg_songs;
 static std::vector<Genre> g_bg_genres;
 
-static volatile bool g_bg_paused = false;	// 演奏中(読み込み・演奏・結果の画面)は止める
 void select_bg_pause(bool pause) { g_bg_paused = pause; }
-static volatile bool g_bg_hold = false;		// キーボードを開く間は止める(SD の読み込みとぶつかると、開くまでに数秒かかる)
-static volatile bool g_bg_waiting = false;	// 裏の確認が止まって待っている
-void select_bg_hold(bool hold) { g_bg_hold = hold; }
 
 static volatile int g_bg_count = 0;		// 裏の確認が済んだ曲数(画面に出す)
 
@@ -827,18 +862,22 @@ std::string select_pending_key() { return g_restore_pending; }
 // 曲を開いている間は止め、流している間は先読みが埋まるのを待ってから少し間をあけて読む
 static bool bg_yield() {
 
-	while (!g_bg_quit && (score_loader_hold_level() >= 2 || g_bg_paused || g_bg_hold)) { g_bg_waiting = true; svcSleepThread(10 * 1000 * 1000LL); }
-	g_bg_waiting = false;
-	if (music_is_open()) {
-		for (int i = 0; i < 50 && !g_bg_quit && !music_buffers_full(); i++) svcSleepThread(4 * 1000 * 1000LL);
-		svcSleepThread(15 * 1000 * 1000LL);
-	}
+		do {
+		while (!g_bg_quit && (score_loader_hold_level() >= 2 || g_bg_paused || g_bg_hold)) { g_bg_waiting = true; svcSleepThread(10 * 1000 * 1000LL); }
+		g_bg_waiting = false;
+		if (music_is_open()) {
+			for (int i = 0; i < 50 && !g_bg_quit && !g_bg_hold && !music_buffers_full(); i++) svcSleepThread(4 * 1000 * 1000LL);
+			for (int i = 0; i < 200 && !g_bg_quit && !g_bg_hold && music_lead() < 3; i++) svcSleepThread(10 * 1000 * 1000LL);	// 残りが少ない時は、増えるまで待つ
+			svcSleepThread(15 * 1000 * 1000LL);
+		}
+	} while (g_bg_hold && !g_bg_quit);	// 待っている間に止められたら、読み始めずに止まる
 	return !g_bg_quit;
 }
 
 static int g_bg_lang = -1;		// 裏で一覧を用意した時の言語
 
 static void bg_thread(void*) {
+	t_is_bg = true;
 	g_scan_yield = bg_yield;
 	g_bg_changed = scan_all(g_root_dir, bg_progress);
 	g_scan_yield = NULL;
@@ -956,6 +995,7 @@ static void fav_load() {
 	if (g_fav_loaded) return;
 	g_fav_loaded = true;
 	std::string raw;
+	recover_file(FAV_FILE);
 	if (!read_whole_file(FAV_FILE, raw, 1024 * 1024)) {
 		if (file_exists(FAV_FILE)) keep_backup(FAV_FILE);	// 大きすぎるなど。次に保存する時に上書きしてなくさない
 		return;
@@ -974,16 +1014,51 @@ static void fav_load() {
 	}
 }
 
+// 書き込みで画面を止めないように、裏のスレッドで書く。書いている間にまた変わったら、続けて新しい方を書く
+static LightLock g_fav_lock;
+static Thread g_fav_thread = NULL;
+static std::string g_fav_text;			// これから書く内容(g_fav_lock で守る)
+static bool g_fav_pending = false, g_fav_running = false;
+
+static void fav_thread(void*) {
+	while (true) {
+		LightLock_Lock(&g_fav_lock);
+		if (!g_fav_pending) {
+			g_fav_running = false;
+			LightLock_Unlock(&g_fav_lock);
+			return;
+		}
+		g_fav_pending = false;
+		const std::string text = g_fav_text;
+		LightLock_Unlock(&g_fav_lock);
+		write_file_safe(FAV_FILE, text);	// SD の空きが無いなどで書けなければ、前のファイルが残る
+	}
+}
+
+void select_save_finish() {
+	if (g_fav_thread == NULL) return;
+	threadJoin(g_fav_thread, U64_MAX);
+	threadFree(g_fav_thread);
+	g_fav_thread = NULL;
+}
+
 static void fav_save() {
-	std::string tmp = std::string(FAV_FILE) + ".tmp";
-	FILE* f = fopen(tmp.c_str(), "w");
-	if (!f) return;
-	bool ok = true;
-	for (const std::string& k : g_fav_keys) if (fprintf(f, "%s\n", k.c_str()) < 0) ok = false;
-	if (fclose(f) != 0) ok = false;
-	if (!ok) { remove(tmp.c_str()); return; }	// SD の空きが無いなど。前のファイルを残す
-	remove(FAV_FILE);
-	rename(tmp.c_str(), FAV_FILE);
+	std::string text;
+	for (const std::string& k : g_fav_keys) text += k + "\n";
+	static bool init = false;
+	if (!init) { LightLock_Init(&g_fav_lock); init = true; }
+	LightLock_Lock(&g_fav_lock);
+	g_fav_text.swap(text);
+	g_fav_pending = true;
+	const bool running = g_fav_running;
+	g_fav_running = true;
+	LightLock_Unlock(&g_fav_lock);
+	if (running) return;
+	select_save_finish();	// 前のスレッドは書き終わっている
+	s32 prio = 0x30;
+	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+	g_fav_thread = threadCreate(fav_thread, NULL, 32 * 1024, prio + 1 < 0x3F ? prio + 1 : 0x3F, -2, false);
+	if (g_fav_thread == NULL) fav_thread(NULL);	// スレッドを作れない時は、その場で書く
 }
 
 static int g_sort = -1;				// 今の一覧の並べ替え(SORT_KND。-1 = まだ作っていない)
@@ -1267,10 +1342,17 @@ void select_preview_stop() {
 	g_pv_target.clear();
 	if (g_pv_thread != NULL) {
 		g_pv_quit = true;
+		music_open_cancel(true);	// 開いている途中なら、開き終わるのを待たずにやめる
 		threadJoin(g_pv_thread, U64_MAX);
 		threadFree(g_pv_thread);
 		g_pv_thread = NULL;
 	}
+	music_open_cancel(false);
+}
+
+void select_preview_cancel() {
+	pv_request(std::string(), 0);
+	music_open_cancel(true);
 }
 
 static void preview_update(int song_id) {
@@ -1306,7 +1388,7 @@ static void preview_update(int song_id) {
 	if (!g_pv_target.empty() && now - g_pv_since >= PREVIEW_DELAY) pv_request(g_pv_target, demo);
 }
 
-bool select_bg_idle() { return g_bg_thread == NULL || g_bg_done || g_bg_waiting; }
+bool select_bg_idle() { return (g_bg_thread == NULL || g_bg_done || g_bg_waiting) && score_loader_idle(); }
 bool select_search_pending() { return g_search_request; }
 void select_request_search() { g_search_request = true; }
 void select_toast(const std::string& msg, double sec) { g_toast = msg; g_toast_until = sys_time() + sec; }
@@ -1554,8 +1636,9 @@ static float row_height(const Row& r, bool selected, int ncourses) {
 	return h + ncourses * COURSE_H + 6;
 }
 
-// 一覧に表示するレベル(おに があれば おに、なければ一番上のコース)
+// 一覧に★と王冠を出すコース(裏鬼 → 鬼 → なければ一番上のコース)
 static int main_course(const SongEntry& s) {
+	if (s.course[COURSE_EDIT]) return COURSE_EDIT;
 	if (s.course[COURSE_ONI]) return COURSE_ONI;
 	for (int c = 0; c < COURSE_NUM; c++) if (s.course[COURSE_ORDER[c]]) return COURSE_ORDER[c];
 	return COURSE_ONI;
