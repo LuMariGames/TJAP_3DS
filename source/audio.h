@@ -13,6 +13,7 @@ enum SOUND_KND {
 	SOUND_END_CLEAR,	// 曲の終わりの演出(クリア成功 / フルコンボ / クリア失敗)
 	SOUND_END_FULLCOMBO,
 	SOUND_END_FAILED,
+	SOUND_END_DONDAFULL,	// 効果音の差し替えの end_dondafull.ogg: ドンダフルコンボ(無ければフルコンボの音)
 	SOUND_CLICK,		// 設定やボタンをタッチした音
 	SOUND_FAILED,		// 効果音の差し替えの failed.ogg: 段位道場の不合格・かんぺき/タイマーの失敗(無ければ鳴らさない)
 	SOUND_DENDENBREAK,	// 同じく dendenbreak.ogg: くす玉を割った(無ければ kusu_fast / kusu_slow)
@@ -35,6 +36,11 @@ bool audio_available();
 
 void se_play(int id);
 void se_set_volume(float vol);
+void se_stop(int id);
+void se_play_from(int id, double sec);	// 途中(sec 秒の所)から鳴らす。終わりを過ぎていれば鳴らさない
+// 設定の音量(0〜1)。譜面の SEVOL / SONGVOL に掛ける。音色はドン・カツだけ
+void audio_set_tone_volume(float vol);
+void audio_set_music_volume(float vol);
 
 enum MUSIC_OPEN_RESULT {
 	MUSIC_OK = 0,
@@ -51,8 +57,10 @@ void music_start();
 void music_set_paused(bool paused);
 // 曲の速さ(1 = そのまま。音の高さも変わる)。開いている曲と、この後開く曲に効く
 void music_set_speed(float speed);
+void music_open_cancel(bool on);	// true の間、別のスレッドの試聴の music_open(exact = false)を途中でやめさせる(開けずに戻る)
 void music_close();			// 再生スレッドを必ず停止・解放する
 bool music_is_open();
+int music_lead();			// 先読みが残っているバッファの数(0 = 音切れ。曲を流していない・最後まで読んだ時は最大)
 bool music_buffers_full();	// 曲の先読みがすべて埋まっている(または曲を流していない)
 bool music_is_started();
 bool music_is_finished();	// 最後まで再生し終えた
