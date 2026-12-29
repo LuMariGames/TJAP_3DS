@@ -134,7 +134,10 @@ enum SPRITE_KND {
 
 extern C2D_Sprite g_sprites[SPRITES_ALL];
 
-// 経過時間(秒)。システムティック基準
-static inline double sys_time() {
-	return (double)svcGetSystemTick() / (double)SYSCLOCK_ARM11;
-}
+// 経過時間(秒)。システムティック基準。ホーム画面・スリープ・Rosalina メニューなどで止まっていた間は進まない(clock.cpp)
+double sys_time();
+void time_init();
+void time_exit();
+void time_hold();			// ホーム画面・スリープなどに入る時
+void time_release();		// 戻った時(止めていなければ何もしない)
+bool time_take_frozen();	// 前に呼んでから、知らせなしに本体ごと止まっていた(Rosalina メニューなど)なら true
