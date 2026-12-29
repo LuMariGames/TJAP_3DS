@@ -756,11 +756,12 @@ static void music_thread(void*) {
 				int active = 0;
 				for (int k = 0; k < MUSIC_NBUF; k++)
 					if (m.wb[k].status == NDSP_WBUF_QUEUED || m.wb[k].status == NDSP_WBUF_PLAYING) active++;
-				svcSleepThread((active >= 2 ? 8 : 1) * 1000 * 1000LL);
+				if (!New) svcSleepThread((active >= 2 ? 8 : 1) * 1000 * 1000LL);
 				continue;
 			}
 		}
 		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		else svcSleepThread(100000LL);	// 0.1ms 必ず休む(他スレッドを止めない)
 	}
 }
 
