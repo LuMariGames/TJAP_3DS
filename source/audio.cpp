@@ -574,6 +574,7 @@ void se_play(int id) {
 	se.next = (se.next + 1) % se.voices;
 	int ch = se.ch[v];
 	ndspChnWaveBufClear(ch);	// 一番古い声だけ止める
+	setup_se_channel(id);
 	memset(&se.wb[v], 0, sizeof(ndspWaveBuf));
 	se.wb[v].data_vaddr = se.data;
 	se.wb[v].nsamples = se.frames;
