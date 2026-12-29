@@ -17,11 +17,11 @@ static std::string score_path(const SongEntry& s) {
 
 // ---- INI(Shift_JIS のまま行単位で扱う。知らない行はそのまま残す)
 
-static void read_lines(const std::string& path, std::vector<std::string>& lines) {
+static bool read_lines(const std::string& path, std::vector<std::string>& lines) {
 
 	lines.clear();
 	std::string raw;
-	if (!read_whole_file(path, raw, 1024 * 1024)) return;
+	if (!read_whole_file(path, raw, 1024 * 1024)) return false;
 	size_t p = raw.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;	// BOM
 	while (p < raw.size()) {
 		size_t e = raw.find('\n', p);
@@ -31,6 +31,7 @@ static void read_lines(const std::string& path, std::vector<std::string>& lines)
 		lines.push_back(l);
 		p = e + 1;
 	}
+	return true;
 }
 
 static bool is_section(const std::string& l, std::string* name) {
@@ -111,20 +112,9 @@ static void set_int(std::vector<std::string>& lines, const char* section, const 
 
 static bool write_lines(const std::string& path, const std::vector<std::string>& lines) {
 
-	std::string tmp = path + ".tmp";
-	FILE* fp = fopen(tmp.c_str(), "wb");
-	if (fp == NULL) return false;
-	bool ok = true;
-	for (size_t i = 0; i < lines.size() && ok; i++) {
-		ok = fwrite(lines[i].data(), 1, lines[i].size(), fp) == lines[i].size() && fwrite("\r\n", 1, 2, fp) == 2;
-	}
-	if (fclose(fp) != 0) ok = false;
-	if (ok) {
-		remove(path.c_str());
-		ok = rename(tmp.c_str(), path.c_str()) == 0;
-	}
-	if (!ok) remove(tmp.c_str());
-	return ok;
+	std::string data;
+	for (size_t i = 0; i < lines.size(); i++) data += lines[i] + "\r\n";
+	return write_file_safe(path, data);
 }
 
 // ---- 読み込み
@@ -149,6 +139,10 @@ static int g_loader_prio_req = -1;		// 先に読んでほしい曲(選曲画面�
 static volatile int g_loader_hold = 0;		// 0 = 普通、1 = 控えめ(曲を流している)、2 = 止める(曲を開いている)
 
 static volatile bool g_loader_paused = false;	// 演奏中(読み込み・演奏・結果の画面)は止める
+static volatile bool g_loader_blocked = false;	// キーボードを開く間は止める
+static volatile bool g_loader_idle = true;
+void score_loader_block(bool on) { g_loader_blocked = on; }
+bool score_loader_idle() { return g_loader == NULL || g_loader_idle; }
 void score_loader_hold(int level) { g_loader_hold = level; }
 void score_loader_pause(bool pause) { g_loader_paused = pause; }
 int score_loader_hold_level() { return g_loader_hold; }
@@ -157,13 +151,23 @@ static void loader_thread(void*) {
 
 	size_t n = g_scores.size();
 	size_t next = 0;
+	int low_wait = 0;
 	while (!g_loader_quit) {
 		// 曲を開いている間は読まない(SDカードの読み込みを取り合って曲の読み込みが遅くなるため)
 		// 演奏中も読まない(演奏を重くしない)
-		if (g_loader_hold >= 2 || g_loader_paused) {
+		if (g_loader_hold >= 2 || g_loader_paused || g_loader_blocked) {
+			g_loader_idle = true;
 			svcSleepThread(10 * 1000 * 1000LL);
 			continue;
 		}
+		g_loader_idle = false;
+		// 流している曲の先読みが残り少ない時は、増えるまで待つ
+		if (music_lead() < 3 && low_wait < 200) {
+			low_wait++;
+			svcSleepThread(10 * 1000 * 1000LL);
+			continue;
+		}
+		low_wait = 0;
 		// カーソル付近の曲を優先し、なければ先頭から順に
 		int id = -1;
 		int pr = g_loader_prio_req;
@@ -195,6 +199,7 @@ static void loader_thread(void*) {
 			svcSleepThread((near_cursor ? 5 : 40) * 1000 * 1000LL);
 		}
 	}
+	g_loader_idle = true;
 }
 
 static bool g_loader_enabled = true;
@@ -206,6 +211,7 @@ void score_start_loader() {
 	if (g_scores.empty() || !g_loader_enabled) return;
 	g_loader_quit = false;
 	s32 prio = 0x30;
+	g_loader_idle = false;
 	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
 	g_loader = threadCreate(loader_thread, NULL, 32 * 1024, prio + 1 < 0x3F ? prio + 1 : 0x3F, -2, false);
 }
@@ -238,14 +244,35 @@ int score_crown_of(const GameResult& r) {
 
 // ---- 記録
 
-bool score_record(int song_id, int course, const GameResult& r) {
+// 書き込みは SD カードの状態によって時間がかかるので、裏のスレッドで行う(結果画面の表示を止めないため)
+struct SaveJob {
+	SongEntry song;
+	int song_id, course;
+	GameResult r;
+	SongScore after;		// 書いた後の記録
+	bool new_record;
+	bool ok;		// 書けた
+	volatile bool done;
+};
+static SaveJob g_save;
+static Thread g_saver = NULL;
 
-	if (song_id < 0 || song_id >= (int)g_songs.size() || course < 0 || course >= COURSE_NUM) return false;
-	const SongEntry& s = g_songs[song_id];
-	std::string path = score_path(s), raw;
+static void save_job(SaveJob& job) {
+
+	const SongEntry& s = job.song;
+	const int course = job.course;
+	const GameResult& r = job.r;
+	std::string path = score_path(s);
 	std::vector<std::string> lines;
-	read_lines(path, lines);
-	const bool unreadable = lines.empty() && file_exists(path) && !read_whole_file(path, raw, 1024 * 1024);	// あるのに読めない時は上書きしない(前の記録を消さない)
+	recover_file(path);
+	bool readable = read_lines(path, lines);
+	for (int i = 0; i < 3 && !readable; i++) {
+		if (!file_exists(path)) readable = true;	// 初めての記録
+		else {
+			svcSleepThread(100 * 1000 * 1000LL);
+			readable = read_lines(path, lines);
+		}
+	}
 
 	const char* F = "File";
 	const char* H = "HiScore.Drums";
@@ -276,22 +303,77 @@ bool score_record(int song_id, int course, const GameResult& r) {
 	long long old_crown = get_range(lines, H, k, CROWN_DONDAFULL);
 	if (crown > old_crown) set_int(lines, H, k, crown);
 
-	if (!unreadable) write_lines(path, lines);
+	job.ok = readable && write_lines(path, lines);	// あるのに読めない時は上書きしない(前の記録を消さない)
 
 	// 表示用の記録も更新
-	if (song_id < (int)g_scores.size()) {
-		SongScore& sc = g_scores[song_id];
-		if (!sc.loaded) {
-			SongScore tmp;
-			load_score(s, tmp);		// 書いたばかりのファイルを読む
-			for (int c = 0; c < COURSE_NUM; c++) { sc.hiscore[c] = tmp.hiscore[c]; sc.crown[c] = tmp.crown[c]; }
-			__sync_synchronize();
-			sc.loaded = true;
-		}
-		else {
-			if (r.score > sc.hiscore[course]) sc.hiscore[course] = r.score;
-			if (crown > sc.crown[course]) sc.crown[course] = crown;
-		}
+	for (int c = 0; c < COURSE_NUM; c++) {
+		snprintf(k, sizeof(k), "HiScore%d", c + 1);
+		job.after.hiscore[c] = (int)get_range(lines, H, k, HISCORE_LIMIT);
+		snprintf(k, sizeof(k), "Crown%d", c + 1);
+		job.after.crown[c] = (int)get_range(lines, H, k, CROWN_DONDAFULL);
 	}
-	return new_record;
+	job.new_record = new_record;
+}
+
+// 表示用の記録も更新
+static void save_apply() {
+
+	if (g_save.song_id >= (int)g_scores.size()) return;
+	SongScore& sc = g_scores[g_save.song_id];
+	for (int c = 0; c < COURSE_NUM; c++) {	// ファイルを読めなかった時に、分かっている記録を消さない
+		sc.hiscore[c] = std::max(sc.loaded ? sc.hiscore[c] : 0, g_save.after.hiscore[c]);
+		sc.crown[c] = std::max(sc.loaded ? sc.crown[c] : 0, g_save.after.crown[c]);
+	}
+	__sync_synchronize();
+	sc.loaded = true;
+}
+
+static void save_thread(void*) {
+	save_job(g_save);
+	__sync_synchronize();
+	g_save.done = true;
+}
+
+bool score_record_begin(int song_id, int course, const GameResult& r) {
+
+	score_record_finish();
+	if (song_id < 0 || song_id >= (int)g_songs.size() || course < 0 || course >= COURSE_NUM) return false;
+	g_save.song = g_songs[song_id];
+	g_save.song_id = song_id;
+	g_save.course = course;
+	g_save.r = r;
+	g_save.done = false;
+	// ハイスコアを更新したかは、選曲画面で読んだ記録があればすぐに分かる
+	const bool known = song_id < (int)g_scores.size() && g_scores[song_id].loaded;
+	const bool rec = known && r.score > g_scores[song_id].hiscore[course];
+
+	s32 prio = 0x30;
+	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+	g_saver = threadCreate(save_thread, NULL, 32 * 1024, prio + 1 < 0x3F ? prio + 1 : 0x3F, -2, false);
+	if (g_saver == NULL) {		// スレッドを作れない時は、その場で書く
+		save_thread(NULL);
+		save_apply();
+		return g_save.new_record;
+	}
+	return rec;
+}
+
+bool score_record_poll(bool* new_record, bool* ok) {
+
+	if (g_saver == NULL || !g_save.done) return false;
+	score_record_finish();
+	*new_record = g_save.new_record;
+	*ok = g_save.ok;
+	return true;
+}
+
+bool score_record_busy() { return g_saver != NULL; }
+
+void score_record_finish() {
+
+	if (g_saver == NULL) return;
+	threadJoin(g_saver, U64_MAX);
+	threadFree(g_saver);
+	g_saver = NULL;
+	save_apply();
 }
