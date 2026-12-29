@@ -756,7 +756,7 @@ static void music_thread(void*) {
 				int active = 0;
 				for (int k = 0; k < MUSIC_NBUF; k++)
 					if (m.wb[k].status == NDSP_WBUF_QUEUED || m.wb[k].status == NDSP_WBUF_PLAYING) active++;
-				svcSleepThread((active >= 2 ? 4 : 1) * 1000 * 1000LL);
+				svcSleepThread((active >= 2 ? 8 : 1) * 1000 * 1000LL);
 				continue;
 			}
 		}
