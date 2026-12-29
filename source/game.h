@@ -31,13 +31,18 @@ void game_unload();									// 音楽スレッドを止めて解放
 // 1フレーム分の進行と上画面の描画。don/katsu はこのフレームの入力回数
 void game_update(int don, int katsu);
 void game_set_paused(bool paused);
+void game_suspend();	// ホーム画面へ行く・ふたを閉じる直前に呼ぶ(時計と音を止める)。戻ったら game_set_paused(true) でポーズにする
 bool game_is_paused();
+void game_rewind_music();	// ポーズ中に呼ぶ。音楽だけ先に進んでしまった時に、止めた時刻から流し直せるようにする
+float game_fade_alpha();	// 結果画面へ移る時の暗転の濃さ(0〜1)。上画面は game_update が描く
+double game_anim_time();		// 飾りの動き(背景の流れ・炎など)に使う時刻(秒)。ポーズ中は止まる
 bool game_is_finished();
 void game_get_result(GameResult* r);
 
 // リザルト画面(上画面)
 void game_draw_result();
 // リザルト画面に出す王冠と記録更新(saved: 記録したか。オートでは記録しない)
+void game_set_result_error();	// 成績を書けなかった(SD カードの空きが無いなど)
 void game_set_result_info(int crown, bool new_record, bool saved);
 
 // れんしゅう(とくしゅ)
