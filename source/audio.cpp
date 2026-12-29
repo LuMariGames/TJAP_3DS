@@ -374,7 +374,7 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 		char* p = (char*)dst;
 		while (pos < want) {
 			size_t chunk = want - pos;
-			if (!New && chunk > 4096) chunk = 4096;
+			if (chunk > 4096) chunk = 4096;
 			long r = ov_read(&d.vf, p + pos, (int)chunk, &section);
 			if (r == 0) break;
 			if (r < 0) {		// 壊れたページ等は読み飛ばす
@@ -723,7 +723,7 @@ static void music_thread(void*) {
 			int i = m.fill_buf;
 			if (!m.eof && m.wb[i].status == NDSP_WBUF_DONE) {
 				u32 want = m.buf_frames - m.fill_pos;
-				if (!New && want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
+				if (want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
 				u32 r = dec_read(m.dec, m.data[i] + (size_t)m.fill_pos * m.channels, want);
 				m.fill_pos += r;
 				decoded = true;
@@ -760,7 +760,7 @@ static void music_thread(void*) {
 				continue;
 			}
 		}
-		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
 	}
 }
 
@@ -845,7 +845,7 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 	if (prio > 0x19) prio -= 1;
 	PTMSYSM_CheckNew3DS(&New);
 	if (New) core_id = 2;
-	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, core_id, false);
+	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, -2, false);
 	if (m.thread == NULL) {
 		music_close();
 		return MUSIC_NOT_OGG;
