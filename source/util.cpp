@@ -8,10 +8,13 @@
 #include <algorithm>
 #include <vector>
 #include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <jansson.h>
 
-#ifdef TJA_SELFTEST
 #include <3ds.h>
+
+#ifdef TJA_SELFTEST
 double g_prof_open = 0, g_prof_read = 0;
 #endif
 
@@ -281,6 +284,44 @@ void keep_backup(const std::string& path) {
 	const std::string bak = path + ".bak";
 	remove(bak.c_str());
 	rename(path.c_str(), bak.c_str());
+}
+
+// tmp を path に置き換える。SD カードでは上書きの名前変更ができないので、古い方を消してから名前を変える
+static bool replace_file(const std::string& tmp, const std::string& path) {
+
+	if (remove(path.c_str()) != 0 && file_exists(path)) return false;	// 古い方が残っている
+	for (int i = 0; i < 3; i++) {
+		if (rename(tmp.c_str(), path.c_str()) == 0) return true;
+		svcSleepThread(50 * 1000 * 1000LL);
+	}
+	return false;	// tmp は消さない(もう中身はここにしか無い。次に読む時に recover_file で戻す)
+}
+
+bool write_file_safe(const std::string& path, const std::string& data, void (*between)()) {
+
+	const size_t CHUNK = 32 * 1024;
+	const std::string tmp = path + ".tmp";
+	for (int t = 0; t < 3; t++) {
+		if (t > 0) svcSleepThread(100 * 1000 * 1000LL);
+		const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+		if (fd < 0) continue;
+		size_t pos = 0;
+		while (pos < data.size()) {
+			const size_t want = data.size() - pos < CHUNK ? data.size() - pos : CHUNK;
+			const ssize_t n = write(fd, data.data() + pos, want);
+			if (n <= 0) break;
+			pos += (size_t)n;
+			if (between && pos < data.size()) between();
+		}
+		if (close(fd) == 0 && pos == data.size()) return replace_file(tmp, path);
+		remove(tmp.c_str());	// 書ききれなかった(空きが無いなど)。前のファイルはそのまま残っている
+	}
+	return false;
+}
+
+void recover_file(const std::string& path) {
+	const std::string tmp = path + ".tmp";
+	if (!file_exists(path) && file_exists(tmp)) rename(tmp.c_str(), path.c_str());
 }
 
 std::string path_join(const std::string& dir, const std::string& name) {
