@@ -12,7 +12,7 @@
 // (止めてから鳴らすと、エミュレータでは前の音が終わるまで次が鳴らないことがある)
 #define SE_MAX_VOICES   4
 #define MUSIC_NBUF      4
-#define THREAD_STACK    (4 * 131072)
+#define THREAD_STACK    (64 * 1024)
 
 static bool g_dsp_ok = false;
 bool New=false;
@@ -368,7 +368,7 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 
 	switch (d.kind) {
 	case DEC_OGG: {
-		size_t want = (size_t)frames * sizeof(int16_t);
+		size_t want = (size_t)frames * d.channels * sizeof(int16_t);
 		size_t pos = 0;
 		int section = 0, errors = 0;
 		char* p = (char*)dst;
@@ -723,7 +723,7 @@ static void music_thread(void*) {
 			int i = m.fill_buf;
 			if (!m.eof && m.wb[i].status == NDSP_WBUF_DONE) {
 				u32 want = m.buf_frames - m.fill_pos;
-				if (want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
+				if (!New && want > MUSIC_CHUNK_FRAMES) want = MUSIC_CHUNK_FRAMES;
 				u32 r = dec_read(m.dec, m.data[i] + (size_t)m.fill_pos * m.channels, want);
 				m.fill_pos += r;
 				decoded = true;
@@ -760,7 +760,7 @@ static void music_thread(void*) {
 				continue;
 			}
 		}
-		svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
+		if (!New) svcSleepThread(4 * 1000 * 1000LL);	// 4ms 必ず休む(他スレッドを止めない)
 	}
 }
 
@@ -799,7 +799,7 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 
 	if (buffer_samples < MIN_BUFFER_SIZE) buffer_samples = MIN_BUFFER_SIZE;
 	if (buffer_samples > MAX_BUFFER_SIZE) buffer_samples = MAX_BUFFER_SIZE;
-	m.buf_frames = (u32)buffer_samples;
+	m.buf_frames = (u32)buffer_samples / m.channels;
 
 	for (int i = 0; i < MUSIC_NBUF; i++) {
 		m.data[i] = (int16_t*)linearAlloc(m.buf_frames * m.channels * sizeof(int16_t));
@@ -845,7 +845,7 @@ int music_open(const std::string& path, int buffer_samples, float volume, double
 	if (prio > 0x19) prio -= 1;
 	PTMSYSM_CheckNew3DS(&New);
 	if (New) core_id = 2;
-	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, -2, false);
+	m.thread = threadCreate(music_thread, NULL, THREAD_STACK, prio, core_id, false);
 	if (m.thread == NULL) {
 		music_close();
 		return MUSIC_NOT_OGG;
