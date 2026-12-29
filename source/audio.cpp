@@ -376,7 +376,7 @@ static SoundEffect g_se[SOUND_NUM];
 // エミュレータの遅れ対策で増やす場合は、ドン・カッを SE_MAX_VOICES にする(音が重なって鳴るようになる)
 static int se_voice_count(int id) {
 	(void)id;
-	return 1;
+	return SE_MAX_VOICES;
 }
 // チャンネルを割り当てる(曲のチャンネルは飛ばす)
 static void assign_se_channels() {
@@ -574,15 +574,7 @@ void se_play(int id) {
 	int v = se.next;
 	se.next = (se.next + 1) % se.voices;
 	int ch = se.ch[v];
-	float mix[12];
-	memset(mix, 0, sizeof(mix));
-	mix[0] = mix[1] = g_se_volume;
 	ndspChnWaveBufClear(ch);	// 一番古い声だけ止める
-	ndspChnInitParams(ch);
-	ndspChnSetInterp(ch, NDSP_INTERP_LINEAR);
-	ndspChnSetRate(ch, (float)g_se[id].rate);
-	ndspChnSetFormat(ch, g_se[id].channels == 2 ? NDSP_FORMAT_STEREO_PCM16 : NDSP_FORMAT_MONO_PCM16);
-	ndspChnSetMix(ch, mix);
 	memset(&se.wb[v], 0, sizeof(ndspWaveBuf));
 	se.wb[v].data_vaddr = se.data;
 	se.wb[v].nsamples = se.frames;
