@@ -2,6 +2,7 @@
 #include "bgimage.h"
 #include "common.h"
 #include "draw.h"
+#include "game.h"
 #include "option.h"
 #include "skintex.h"
 #include "ui.h"
@@ -122,7 +123,7 @@ void bgskin_apply(bool draw, bool reload) {
 static bool has(int l) { return g_set.layer[l][V_NORMAL].on; }
 bool bgskin_top_ready() { return has(L_BG) || has(L_UP) || has(L_DOWN); }
 
-void bgskin_reset() { g_clear = g_gogo_a = 0; g_last = -1; g_t0 = sys_time(); }
+void bgskin_reset() { g_clear = g_gogo_a = 0; g_last = -1; g_t0 = game_anim_time(); }
 
 static void approach(float* v, bool on, double dt) {
 	*v += (float)((on ? dt : -dt) / FADE_TIME);
@@ -131,7 +132,7 @@ static void approach(float* v, bool on, double dt) {
 }
 
 void bgskin_state(bool clear, bool gogo) {
-	const double now = sys_time();
+	const double now = game_anim_time();	// ポーズ中は流れも切り替わりも止める
 	const double dt = g_last < 0 ? 0 : now - g_last;
 	g_last = now;
 	approach(&g_clear, clear, dt);
@@ -155,7 +156,7 @@ static void draw_image(int l, int v, float alpha, float ox, float oy, float k, f
 		return;
 	}
 	const float y = l == L_UP || l == L_UP2 ? g_set.up_y : l == L_DOWN ? H - h : (H - h) / 2;
-	float x = sc != 0 ? -(float)fmod((sys_time() - g_t0) * sc, w) : w < W ? 0 : (W - w) / 2;
+	float x = sc != 0 ? -(float)fmod((game_anim_time() - g_t0) * sc, w) : w < W ? 0 : (W - w) / 2;
 	if (sc != 0 && x > 0) x -= w;	// 右へ流す時
 	if (k == 1.0f) x = floorf(x * 2 + 0.5f) / 2;	// 0.5 ドットずつ動かす(細かい模様がちらつかないように)
 	const bool tile = sc != 0 || w < W;
