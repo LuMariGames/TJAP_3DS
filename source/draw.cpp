@@ -132,6 +132,23 @@ u32 color_rgb(int color, float alpha) {
 	return C2D_Color32(r, g, b, (u8)(alpha * 255));
 }
 
+// 言語の文字(中国語・韓国語)の幅を計算し直す。citro2d は版によって、本体の文字の大きさで幅を計算してしまい、
+// 実際より小さくなる(中央や右にそろえた文字がずれ、はみ出す)
+static void fix_text_width(C2D_Text* t, const char* text) {
+	const float scale = 30.0f / C2D_FontGetInfo(t->font)->tglp->cellHeight;
+	float w = 0, line = 0;
+	for (const u8* p = (const u8*)text; *p; ) {
+		u32 cp;
+		const ssize_t n = decode_utf8(&cp, p);
+		if (n <= 0) break;
+		p += n;
+		if (cp == '\n') { line = 0; continue; }
+		line += C2D_FontGetCharWidthInfo(t->font, C2D_FontGlyphIndexFromCodePoint(t->font, cp))->charWidth;
+		if (line > w) w = line;
+	}
+	t->width = w * scale;
+}
+
 static bool parse_text(C2D_Text* t, const char* text) {
 
 	if (g_textbuf == NULL || text == NULL || text[0] == '\0') return false;
@@ -147,6 +164,7 @@ static bool parse_text(C2D_Text* t, const char* text) {
 	}
 	if (C2D_TextBufGetNumGlyphs(g_textbuf) + len > TEXT_BUF_GLYPHS) return false;	// あふれ防止
 	C2D_TextFontParse(t, pick_font(text), g_textbuf, text);
+	if (t->font) fix_text_width(t, text);
 	C2D_TextOptimize(t);
 	return true;
 }
