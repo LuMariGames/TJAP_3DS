@@ -255,7 +255,9 @@ namespace {
 
 struct ParseState {
 	double time;
-	double beat;				// 譜面の先頭からの位置(16分音符 = 1。DELAY も含む)
+	double beat;				// 譜面の先頭からの位置(16分音符 = 1。DELAY も含む。#HISPEED の分だけ速く・遅く進む)
+	double beat_i;				// その虚数部
+	double pure_beat;			// #HISPEED を含めない拍
 	double bpm;
 	double scroll;
 	double scroll_y;			// #SCROLL の虚数部
@@ -264,8 +266,9 @@ struct ParseState {
 	bool dummy;
 	int dir;					// #DIRECTION
 	double appear, move;		// #SUDDEN
-	double hs_re, hs_im;		// OpenTaiko #HISPEED(複素数。SCROLL に掛ける)
+	double hs_re, hs_im;		// OpenTaiko #HISPEED(複素数HBSCROLL/BMSCROLL では拍の進む速さ、NMSCROLL では 。SCROLL に掛ける)
 	bool doron;					// OpenTaiko #ENABLEDORON
+	bool gogo;					// #GOGOSTART 〜 #GOGOEND の中
 	double last_measure_start;	// 直前に始まった小節の開始時刻
 	bool has_measure;
 	int smode;					// 今のスクロールの方式(SCROLL_MODE)
@@ -345,7 +348,7 @@ public:
 		balloon_common = (!def[BRANCH_N] && !def[BRANCH_E] && !def[BRANCH_M]) || (def[BRANCH_N] && def[0]);
 		if (!balloon_common && def[0]) balloon[BRANCH_N] = balloon[0];
 		st.time = 0;
-		st.beat = 0;
+		st.beat = st.beat_i = st.pure_beat = 0;;
 		st.bpm = c.bpm > 0 ? c.bpm : 120.0;
 		st.scroll = c.headscroll;
 		st.scroll_y = 0;
@@ -356,6 +359,7 @@ public:
 		st.appear = st.move = 0;
 		st.hs_re = 1; st.hs_im = 0;
 		st.doron = false;
+		st.gogo = false;
 		st.smode = c.scroll_mode;	// 譜面の前に書いた #HBSCROLL など
 		senote_fix = -1;
 		seg = 0;
@@ -434,7 +438,8 @@ public:
 			if (roll[i] >= 0) {
 				Note& r = chart.notes[roll[i]];
 				r.end_time = std::max(st.time, r.time + 0.1);
-				r.end_beat = std::max(st.beat, r.beat + 0.1 * r.bpm / 15.0);
+				if (st.time >= r.time + 0.1) { r.end_beat = st.beat; r.end_beat_i = (float)st.beat_i; }
+				else { r.end_beat = r.beat + 0.1 * r.bpm / 15.0 * r.hs_re; r.end_beat_i = (float)(r.beat_i + 0.1 * r.bpm / 15.0 * r.hs_im); }
 			}
 			roll[i] = -1;
 		}
@@ -456,7 +461,7 @@ private:
 	int seg;						// 段位道場: 今の曲(#NEXTSONG の数 - 1)
 	bool in_branch_section, branch_parsed, finished;
 
-	// SCROLL × HISPEED(複素数の掛け算)
+	// NMSCROLL の SCROLL × HISPEED(複素数の掛け算)
 	double eff_re(double re, double im) const { return re * st.hs_re - im * st.hs_im; }
 	double eff_im(double re, double im) const { return re * st.hs_im + im * st.hs_re; }
 	float speed_now() const {
@@ -468,20 +473,31 @@ private:
 	// BMSCROLL/HBSCROLL の 16分音符1つ分の長さ(px)
 	float bms_speed_now() const {
 		double sc = st.smode == SCROLL_HB ? st.scroll : 1.0;
-		double sy = st.scroll_y;
-		return (float)(NOTES_AREA / 16.0 * eff_re(sc, sy) * opt.speed);
+		return (float)(NOTES_AREA / 16.0 * sc * opt.speed);
 	}
 	float bms_speed_y_now() const {
-		double sc = st.smode == SCROLL_HB ? st.scroll : 1.0;
-		return (float)(NOTES_AREA / 16.0 * eff_im(sc, st.scroll_y) * opt.speed);
+		return (float)(NOTES_AREA / 16.0 * (st.smode == SCROLL_HB ? st.scroll_y : 0.0) * opt.speed);
 	}
+	// 拍を進める。HBSCROLL/BMSCROLL の位置に使う拍は、#HISPEED の分だけ速く・遅く(複素数なら向きも変えて)進む(OpenTaiko)
+	void advance_beat(double b) {
+		st.pure_beat += b;
+		st.beat += b * st.hs_re;
+		st.beat_i += b * st.hs_im;
+	}
+
+	uint16_t branch_sec() const { return (uint16_t)chart.branches.size(); }	// 今いる分岐の番号
 
 	void add_tempo(bool bpmchange = false) {
 		TempoPoint p;
 		p.time = st.time;
 		p.beat = st.beat;
+		p.beat_i = st.beat_i;
+		p.pure_beat = st.pure_beat;
+		p.hs_re = (float)st.hs_re;
+		p.hs_im = (float)st.hs_im;
 		p.bpm = st.bpm;
 		p.branch = (uint8_t)branch;
+		p.sec = branch_sec();
 		p.bpmchange = bpmchange;
 		chart.tempo.push_back(p);
 	}
@@ -491,6 +507,7 @@ private:
 		e.time = st.time;
 		e.type = (uint8_t)type;
 		e.branch = (uint8_t)branch;
+		e.sec = branch_sec();
 		chart.events.push_back(e);
 	}
 
@@ -527,6 +544,7 @@ private:
 		m.dx = (float)(re * sign * TJAP3_PX_SCALE);
 		m.dy = (float)(im * sign * TJAP3_PX_SCALE);
 		m.branch = (uint8_t)branch;
+		m.sec = branch_sec();
 		chart.jpos.push_back(m);
 	}
 
@@ -575,11 +593,11 @@ private:
 			double v = parse_double(arg, 0);
 			if (v > -3600 && v < 3600) {
 				st.time += v;
-				st.beat += v * st.bpm / 15.0;
+				advance_beat(v * st.bpm / 15.0);
 			}
 		}
-		else if (cmd == "GOGOSTART") add_event(EVENT_GOGO_START);
-		else if (cmd == "GOGOEND") add_event(EVENT_GOGO_END);
+		else if (cmd == "GOGOSTART") { st.gogo = true; add_event(EVENT_GOGO_START); }
+		else if (cmd == "GOGOEND") { st.gogo = false; add_event(EVENT_GOGO_END); }
 		else if (cmd == "__OTEXAM") {	// 譜面中の EXAMn(上で命令にしたもの)
 			DanExam e;
 			if (!chart.dan.empty() && parse_exam(arg, e) && chart.exams.size() < 32) {
@@ -591,7 +609,11 @@ private:
 		else if (cmd == "DUMMYEND") st.dummy = false;
 		else if (cmd == "HISPEED") {	// OpenTaiko
 			double re, im;
-			if (parse_complex(arg, re, im) && fabs(re) < 10000 && fabs(im) < 10000) { st.hs_re = re; st.hs_im = im; }
+			if (parse_complex(arg, re, im) && fabs(re) < 10000 && fabs(im) < 10000) {
+				st.hs_re = re;
+				st.hs_im = im;
+				add_tempo();
+			}
 		}
 		else if (cmd == "ENABLEDORON") { st.doron = true; add_event(EVENT_DORON_ON); }		// OpenTaiko: その時刻から音符を隠す
 		else if (cmd == "DISABLEDORON") { st.doron = false; add_event(EVENT_DORON_OFF); }
@@ -601,11 +623,15 @@ private:
 			BarLine bar;
 			bar.time = st.time;
 			bar.beat = st.beat;
+			bar.beat_i = (float)st.beat_i;
+			bar.hs_re = (float)st.hs_re;
+			bar.hs_im = (float)st.hs_im;
 			bar.speed = speed_now();
 			bar.speed_y = speed_y_now();
 			bar.bms_speed = bms_speed_now();
 			bar.bms_speed_y = bms_speed_y_now();
 			bar.branch = (uint8_t)branch;
+			bar.sec = branch_sec();
 			bar.dir = (uint8_t)st.dir;
 			bar.visible = true;
 			bar.smode = (uint8_t)st.smode;
@@ -613,8 +639,14 @@ private:
 		}
 		else if (cmd == "BARLINEON") st.barline = true;
 		else if (cmd == "BARLINEOFF") st.barline = false;
-		else if (cmd == "SECTION") add_event(EVENT_SECTION);
-		else if (cmd == "LEVELHOLD") add_event(EVENT_LEVELHOLD);
+		else if (cmd == "SECTION") {
+			add_event(EVENT_SECTION);
+			chart.events.back().branch = BRANCH_COMMON;	// #N / #E / #M のどれか1つの中だけに書かれていても、通っている分岐に関係なく数え直す(TJAPlayer3・OpenTaiko と同じ)
+		}
+		else if (cmd == "LEVELHOLD") {
+			if (in_branch_section && branch >= BRANCH_N) chart.branches.back().hold |= (uint8_t)(1 << branch);	// その分岐に決まった時から固定する(OpenTaiko)
+			else add_event(EVENT_LEVELHOLD);
+		}
 		else if (cmd == "DIRECTION") {
 			int v = parse_int(arg, 0);
 			st.dir = (v >= 0 && v <= 7) ? v : 0;
@@ -642,11 +674,15 @@ private:
 			for (size_t p = s.find("\\n"); p != std::string::npos; p = s.find("\\n", p)) s.replace(p, 2, " ");
 			l.text = s;
 			l.branch = (uint8_t)branch;
+			l.sec = branch_sec();
 			if (chart.lyrics.size() < 4096) chart.lyrics.push_back(l);
 		}
 		else if (cmd == "NEXTSONG") {
 			// 段位道場: 次の曲。幕(6.2秒)と音源前の待ち(1秒)だけ時間を空ける(TJAPlayer3 と同じ)
 			if (chart.dan.size() >= 64) return;
+			if (in_branch_section) end_branch_section();	// #BRANCHEND を書かずに次の曲へ移っても、分岐は曲ごとに終わる(OpenTaiko)
+			add_event(EVENT_NEXTSONG);
+			chart.events.back().song = (uint8_t)chart.dan.size();
 			std::vector<std::string> a = split_escaped(arg);
 			DanSong d;
 			d.title = a.size() > 0 ? trim(a[0]) : std::string();
@@ -658,7 +694,7 @@ private:
 			d.curtain_time = st.time;
 			const double gap = 6.2 + 1.0;
 			st.time += gap;
-			st.beat += gap * st.bpm / 15.0;
+			advance_beat(gap * st.bpm / 15.0);
 			d.start_time = st.time;
 			st.last_measure_start = st.time - 1.0;	// 曲のはじめの分岐は、前の曲の小節ではなく幕が開いてから判定する(OpenTaiko)
 			st.has_measure = true;
@@ -725,6 +761,7 @@ private:
 				double jt = rolling ? st.time : std::min(last_roll_end, st.time);
 				if (jt > bp.judge_time) bp.judge_time = jt;
 			}
+			bp.sec = (uint16_t)(chart.branches.size() + 1);
 			chart.branches.push_back(bp);
 			chart.has_branch = true;
 
@@ -828,7 +865,9 @@ private:
 					if (!target || roll[i] < 0) continue;
 					Note& r = chart.notes[roll[i]];
 					r.end_time = st.time > r.time ? st.time : r.time;
-					r.end_beat = st.beat > r.beat ? st.beat : r.beat;
+					bool fwd = st.time > r.time;
+					r.end_beat = fwd ? st.beat : r.beat;
+					r.end_beat_i = fwd ? (float)st.beat_i : r.beat_i;
 					last_roll_end = std::max(last_roll_end, r.end_time);
 					if (r.smode == st.smode) {	// スクロールの方式が途中で変わった時は先頭の速さのまま
 						r.has_end = true;
@@ -875,6 +914,7 @@ private:
 		n.smode = (uint8_t)st.smode;
 		n.type = (uint8_t)type;
 		n.branch = (uint8_t)branch;
+		n.sec = branch_sec();
 		n.state = NS_PENDING;
 		n.balloon_need = 0;
 		n.hits = 0;
@@ -885,11 +925,16 @@ private:
 		n.scroll = (float)st.scroll;
 		n.beat = st.beat;
 		n.end_beat = st.beat;
+		n.beat_i = n.end_beat_i = (float)st.beat_i;
+		n.pure_beat = st.pure_beat;
+		n.hs_re = (float)st.hs_re;
+		n.hs_im = (float)st.hs_im;
+		n.def = (uint32_t)chart.notes.size();
 		n.appear = (float)st.appear;
 		n.move = (float)st.move;
 		n.dir = (uint8_t)st.dir;
 		n.seg = (uint8_t)(seg < 255 ? seg : 255);
-		n.flags = st.doron ? NF_DORON : 0;
+		n.flags = (uint8_t)((st.doron ? NF_DORON : 0) | (st.gogo ? NF_GOGO : 0));
 		n.dummy = st.dummy;
 		if (type == NOTE_BALLOON || type == NOTE_DENDEN || type == NOTE_KUSUDAMA || type == NOTE_FUSE) n.balloon_need = (uint16_t)next_balloon();
 		if (type == NOTE_BOMB) n.senote = SENOTE_BOMB;		// OpenTaiko と同じく爆弾にも文字を出す
@@ -901,7 +946,7 @@ private:
 
 	void step(int count) {
 		st.time += 240.0 / st.bpm * st.measure / count;
-		st.beat += 16.0 * st.measure / count;
+		advance_beat(16.0 * st.measure / count);
 	}
 
 	void flush_measure() {
@@ -918,11 +963,15 @@ private:
 		BarLine bar;
 		bar.time = st.time;
 		bar.beat = st.beat;
+		bar.beat_i = (float)st.beat_i;
+		bar.hs_re = (float)st.hs_re;
+		bar.hs_im = (float)st.hs_im;
 		bar.speed = speed_now();
 		bar.speed_y = speed_y_now();
 		bar.bms_speed = bms_speed_now();
 		bar.bms_speed_y = bms_speed_y_now();
 		bar.branch = (uint8_t)branch;
+		bar.sec = branch_sec();
 		bar.dir = (uint8_t)st.dir;
 		bar.visible = st.barline;
 		bar.smode = (uint8_t)st.smode;
@@ -986,7 +1035,7 @@ static void senote_core(const std::vector<Note>& notes, const std::vector<int>& 
 			else {
 				const Note& o = notes[list[k]];
 				sort[j] = o.type;
-				tm[j] = fabs((o.beat - notes[list[i]].beat) * o.scroll);
+				tm[j] = fabs((o.pure_beat - notes[list[i]].pure_beat) * o.scroll);
 			}
 		}
 		const Note& c = notes[list[i]];
@@ -1506,6 +1555,8 @@ bool tja_load_text(const SongEntry& song, std::string& text, int course, const C
 	for (size_t i = 0; i < chart.tempo.size(); i++) chart.tempo[i].time += shift;
 	for (size_t i = 0; i < chart.jpos.size(); i++) chart.jpos[i].time += shift;
 	for (size_t i = 0; i < chart.lyrics.size(); i++) chart.lyrics[i].time += shift;
+	// 段位道場の幕も音符と一緒にずらす(音源を鳴らし始める時刻はそのまま。前の曲を小さくして次の音源を開く間は空けておく)
+	for (size_t i = 0; i < chart.dan.size(); i++) chart.dan[i].curtain_time = std::min(chart.dan[i].curtain_time + shift, chart.dan[i].start_time - 1.2);
 
 	if (!title_loc.empty()) chart.title = title_loc;
 	else if (!title_loc2.empty()) chart.title = title_loc2;
@@ -1514,13 +1565,15 @@ bool tja_load_text(const SongEntry& song, std::string& text, int course, const C
 	// SUBTITLE: が "--" 付きなら、言語別の副題(SUBTITLEJA など)に "--" が無くても演奏画面では隠す
 	if (sub_hide && !chart.subtitle.empty() && chart.subtitle.compare(0, 2, "--") != 0) chart.subtitle = "--" + strip_subtitle_prefix(chart.subtitle);
 
-	// 歌詞ファイル(#LYRIC が無い時だけ)。時刻は音源の再生位置なのでずらさない(段位道場は曲の始まりから)
-	if (chart.lyrics.empty()) {
+	// 歌詞ファイル。読めた時は #LYRIC の代わりに使う(OpenTaiko と同じ)。時刻は音源の再生位置なのでずらさない(段位道場は曲の始まりから)
+	{
+		std::vector<Lyric> fl;
 		for (size_t k = 0; k < lyric_files.size(); k++) {
 			double base = chart.dan.empty() ? 0.0 : (k < chart.dan.size() ? chart.dan[k].start_time : -1.0);
 			if (base < 0) break;
-			load_lyric_file(path_join(song.dir, lyric_files[k]), base, chart.lyrics);
+			if (!lyric_files[k].empty()) load_lyric_file(path_join(song.dir, lyric_files[k]), base, fl);
 		}
+		if (!fl.empty()) chart.lyrics.swap(fl);
 	}
 
 	chart.has_first_bar = !chart.bars.empty();
