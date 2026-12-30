@@ -216,6 +216,8 @@ void score_start_loader() {
 	g_loader = threadCreate(loader_thread, NULL, 32 * 1024, prio + 1 < 0x3F ? prio + 1 : 0x3F, -2, false);
 }
 
+void score_loader_quit() { g_loader_quit = true; }		// 待たずに、やめるように知らせるだけ
+
 void score_stop_loader() {
 	if (g_loader == NULL) return;
 	g_loader_quit = true;
@@ -238,7 +240,7 @@ const SongScore* score_peek(int song_id) {
 
 int score_crown_of(const GameResult& r) {
 	if (!r.cleared) return CROWN_NONE;
-	if (r.bad > 0) return CROWN_CLEAR;
+	if (r.bad > 0 || r.mine > 0) return CROWN_CLEAR;	// 爆弾・導火線の爆発もコンボが切れる(OpenTaiko と同じ)
 	return r.nice == 0 ? CROWN_DONDAFULL : CROWN_FULLCOMBO;
 }
 
