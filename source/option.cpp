@@ -51,10 +51,10 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"曲リストを確認中…", "曲リストを更新中…", "曲リストを更新しました", "フルコンボ!", "十字キー / タッチで向きを変える  カツを食べよう", "A / タッチ: もう一度", "B: 選曲画面に戻る", "段位", "%d曲目 / %d",
 		"ノーツの表情", "配点", "通常", "真打", "プレイヤー", "特殊", "とっくん", "かんぺき", "ドロン", "ヒドゥン", "フラッシュライト", "タイマー", "タイマー(激辛)", "厳密", "無難", "雪崩", "掃海",
 		"ダイナミックビート", "タイト", "練習モード", "小節", "曲のはやさ", "しおり", "分岐", "自動", "普通", "玄人", "達人", "←→: 小節  L/R: 5小節  ↑↓: 曲のはやさ  X: しおり  Y: 次のしおり",
-		"分岐ガイド", "次の分岐まで %d 小節", "分岐の条件なし", "オフセット調整", "音に合わせてドンを叩いてください", "保存", "ずれ %+d ms(%d 回)", "開始", "特殊な遊び方をしません",
-		"不可(見逃しを含む)を出すと\n最初からやり直します", "不可を出すと、そこで演奏が終わります\n(クリア失敗)", "音符を隠します\n(ドン・カツの文字は出ます)", "音符も文字も隠します", "音符が判定枠に近づくと\n消えていきます",
-		"判定枠のまわりしか見えません\nコンボが増えると見える範囲が狭くなります", "25秒たつと演奏が終わります\n良・可を出すと時間がのびます", "タイマーと同じですが\n時間がのびにくくなります", "可が不可になります", "可が良になります",
-		"音符ごとに流れる速さが\nばらばらになります", "音符の一部が爆弾になります\n爆弾は叩かないでください", "うまく叩けると曲が速くなり(最大2倍)\nミスすると元の速さへ戻っていきます", "音符がない所で叩くと\n不可になります",
+		"分岐ガイド", "あと%d小節", "分岐の条件なし", "オフセット調整", "音に合わせてドンを叩いてください", "保存", "ずれ %+d ms(%d 回)", "開始", "特殊な遊び方をしません", "不可(見逃しを含む)を出すと\n最初からやり直します",
+		"不可を出すと、そこで演奏が終わります\n(クリア失敗)", "音符を隠します\n(ドン・カツの文字は出ます)", "音符も文字も隠します", "音符が判定枠に近づくと\n消えていきます", "判定枠のまわりしか見えません\nコンボが増えると見える範囲が狭くなります",
+		"25秒たつと演奏が終わります\n良・可を出すと時間がのびます", "タイマーと同じですが\n時間がのびにくくなります", "可が不可になります", "可が良になります", "音符ごとに流れる速さが\nばらばらになります",
+		"音符の一部が爆弾になります\n爆弾は叩かないでください", "うまく叩けると曲が速くなり(最大2倍)\nミスすると元の速さへ戻っていきます", "音符がない所で叩くと\n不可になります",
 		"ポーズで小節を選んで練習できます\n曲の速さ・しおり・分岐も変えられます(記録なし)", "キーボードを開いています…", "再開時のカウント", "効果音の差し替え", "操作ガイド", "おまかせ", "すべての曲", "差し替えた効果音",
 		"差し替える効果音がありません", "お気に入り", "お気に入りに追加しました", "お気に入りから外しました", "キャラクター", "踊り子", "下", "上", "音色", "ノーツ", "背景", "閉じる", "並べ替え", "フォルダ順", "曲名順",
 		"サブタイトル順", "★が高い順", "★が低い順", "大音符の%s", "良の割合", "大連打の打数", "風船の打数", "くす玉の打数", "%s以上", "%s未満", "%s以下", "ちょうど%s", "%sより多い", "%s以外", "固定",
@@ -76,7 +76,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Scoring", "Normal", "Shin-uchi", "Player", "Special", "Training", "Perfect", "Invisible", "Hidden", "Flashlight", "Timed",
 		"Timed (Hard)", "Just", "Safe", "Avalanche", "Minesweeper", "Dynamic Beat", "Tight", "Practice", "Measure", "Song speed", "Bookmark",
 		"Branch", "Auto", "Normal", "Expert", "Master", "←→: measure  L/R: 5 measures  ↑↓: song speed  X: bookmark  Y: next bookmark",
-		"Branch guide", "%d measures to the next branch", "No branch condition", "Offset calibration", "Hit Don in time with the sound", "Save",
+		"Branch guide", "in %d bars", "No branch condition", "Offset calibration", "Hit Don in time with the sound", "Save",
 		"Offset %+d ms (%d hits)", "Start", "No special rules", "A BAD (including misses)\nrestarts the song",
 		"A BAD ends the song\n(clear failed)", "Hides the notes\n(note names stay visible)", "Hides the notes and note names",
 		"Notes fade out as they\napproach the judge circle", "You can only see around the judge circle\nThe light shrinks as your combo grows",
@@ -108,8 +108,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Entrenamiento", "Perfecto", "Invisible", "Oculto", "Linterna", "Contrarreloj", "Contrarreloj (difícil)", "Estricto", "Seguro",
 		"Avalancha", "Buscaminas", "Ritmo dinámico", "Ajustado", "Práctica", "Compás", "Velocidad de la canción", "Marcador", "Rama", "Auto",
 		"Normal", "Experto", "Maestro", "←→: compás  L/R: 5 compases  ↑↓: velocidad de la canción  X: marcador  Y: siguiente marcador",
-		"Guía de ramas", "%d compases hasta la siguiente rama", "Sin condición de rama", "Calibrar desfase", "Golpea Don al ritmo del sonido",
-		"Guardar", "Desfase %+d ms (%d golpes)", "Iniciar", "Sin reglas especiales", "Un MAL (incluidos los fallos)\nreinicia la canción",
+		"Guía de ramas", "en %d compases", "Sin condición de rama", "Calibrar desfase", "Golpea Don al ritmo del sonido", "Guardar",
+		"Desfase %+d ms (%d golpes)", "Iniciar", "Sin reglas especiales", "Un MAL (incluidos los fallos)\nreinicia la canción",
 		"Un MAL termina la canción\n(no superada)", "Oculta las notas\n(los nombres se ven)", "Oculta las notas y sus nombres",
 		"Las notas se desvanecen\nal acercarse al círculo", "Solo se ve cerca del círculo\nLa luz se reduce con el combo",
 		"La canción termina a los 25 s\nBIEN y OK añaden tiempo", "Como Contrarreloj, pero los golpes\nañaden menos tiempo",
@@ -142,9 +142,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Animation des notes", "Score", "Normal", "Shin-uchi", "Joueur", "Spécial", "Entraînement", "Parfait", "Invisible", "Caché",
 		"Lampe torche", "Chrono", "Chrono (difficile)", "Strict", "Sûr", "Avalanche", "Démineur", "Rythme dynamique", "Serré", "Pratique",
 		"Mesure", "Vitesse du morceau", "Signet", "Branche", "Auto", "Normal", "Expert", "Maître",
-		"←→ : mesure  L/R : 5 mesures  ↑↓ : vitesse du morceau  X : signet  Y : signet suivant", "Guide des branches",
-		"%d mesures avant la prochaine branche", "Pas de condition de branche", "Calibrer le décalage", "Frappez Don en rythme avec le son",
-		"Enregistrer", "Décalage %+d ms (%d frappes)", "Démarrer", "Aucune règle spéciale", "Un MAUVAIS (ratés compris)\nrecommence la chanson",
+		"←→ : mesure  L/R : 5 mesures  ↑↓ : vitesse du morceau  X : signet  Y : signet suivant", "Guide des branches", "dans %d mesures",
+		"Pas de condition de branche", "Calibrer le décalage", "Frappez Don en rythme avec le son", "Enregistrer",
+		"Décalage %+d ms (%d frappes)", "Démarrer", "Aucune règle spéciale", "Un MAUVAIS (ratés compris)\nrecommence la chanson",
 		"Un MAUVAIS termine la chanson\n(échec)", "Cache les notes\n(les noms restent visibles)", "Cache les notes et leurs noms",
 		"Les notes s'effacent\nen approchant du cercle", "On ne voit qu'autour du cercle\nLa lumière rétrécit avec le combo",
 		"La chanson s'arrête après 25 s\nBIEN et OK ajoutent du temps", "Comme Chrono, mais les coups\najoutent moins de temps",
@@ -177,11 +177,10 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Notenanimation", "Punktesystem", "Normal", "Shin-uchi", "Spieler", "Spezial", "Training", "Perfekt", "Unsichtbar", "Versteckt",
 		"Taschenlampe", "Zeitlimit", "Zeitlimit (schwer)", "Streng", "Sicher", "Lawine", "Minensuche", "Dynamischer Beat", "Eng", "Übung",
 		"Takt", "Songtempo", "Lesezeichen", "Zweig", "Auto", "Normal", "Experte", "Meister",
-		"←→: Takt  L/R: 5 Takte  ↑↓: Songtempo  X: Lesezeichen  Y: nächstes Lesezeichen", "Zweig-Anzeige",
-		"Noch %d Takte bis zum nächsten Zweig", "Keine Zweigbedingung", "Versatz kalibrieren", "Schlage Don im Takt des Tons", "Speichern",
-		"Versatz %+d ms (%d Schläge)", "Starten", "Keine besonderen Regeln", "Ein SCHLECHT (auch verpasst)\nstartet den Song neu",
-		"Ein SCHLECHT beendet den Song\n(nicht geschafft)", "Versteckt die Noten\n(Notennamen bleiben sichtbar)",
-		"Versteckt Noten und Notennamen", "Noten verblassen kurz\nvor dem Trefferkreis",
+		"←→: Takt  L/R: 5 Takte  ↑↓: Songtempo  X: Lesezeichen  Y: nächstes Lesezeichen", "Zweig-Anzeige", "in %d Takten",
+		"Keine Zweigbedingung", "Versatz kalibrieren", "Schlage Don im Takt des Tons", "Speichern", "Versatz %+d ms (%d Schläge)", "Starten",
+		"Keine besonderen Regeln", "Ein SCHLECHT (auch verpasst)\nstartet den Song neu", "Ein SCHLECHT beendet den Song\n(nicht geschafft)",
+		"Versteckt die Noten\n(Notennamen bleiben sichtbar)", "Versteckt Noten und Notennamen", "Noten verblassen kurz\nvor dem Trefferkreis",
 		"Nur rund um den Trefferkreis sichtbar\nDas Licht schrumpft mit der Combo",
 		"Der Song endet nach 25 Sekunden\nGUT und OK geben mehr Zeit", "Wie Zeitlimit, aber Treffer\ngeben weniger Zeit", "OK wird zu SCHLECHT",
 		"OK wird zu GUT", "Jede Note scrollt\nmit zufälligem Tempo", "Einige Noten werden zu Bomben\nTriff die Bomben nicht",
@@ -212,8 +211,8 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Giocatore", "Speciale", "Allenamento", "Perfetto", "Invisibile", "Nascosto", "Torcia", "A tempo", "A tempo (difficile)", "Rigoroso",
 		"Sicuro", "Valanga", "Campo minato", "Ritmo dinamico", "Stretto", "Pratica", "Battuta", "Velocità del brano", "Segnalibro", "Ramo",
 		"Auto", "Normale", "Esperto", "Maestro", "←→: battuta  L/R: 5 battute  ↑↓: velocità del brano  X: segnalibro  Y: segnalibro successivo",
-		"Guida ai rami", "%d battute al prossimo ramo", "Nessuna condizione di ramo", "Calibra offset", "Colpisci Don a tempo con il suono",
-		"Salva", "Offset %+d ms (%d colpi)", "Avvia", "Nessuna regola speciale", "Un MALE (anche mancato)\nricomincia la canzone",
+		"Guida ai rami", "tra %d battute", "Nessuna condizione di ramo", "Calibra offset", "Colpisci Don a tempo con il suono", "Salva",
+		"Offset %+d ms (%d colpi)", "Avvia", "Nessuna regola speciale", "Un MALE (anche mancato)\nricomincia la canzone",
 		"Un MALE termina la canzone\n(fallita)", "Nasconde le note\n(i nomi restano visibili)", "Nasconde note e nomi",
 		"Le note svaniscono\navvicinandosi al cerchio", "Si vede solo vicino al cerchio\nLa luce si riduce con la combo",
 		"La canzone finisce dopo 25 s\nBENE e OK aggiungono tempo", "Come A tempo, ma i colpi\naggiungono meno tempo", "OK diventa MALE",
@@ -245,20 +244,19 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Animação das notas", "Pontuação", "Normal", "Shin-uchi", "Jogador", "Especial", "Treino", "Perfeito", "Invisível", "Oculto", "Lanterna",
 		"Cronometrado", "Cronometrado (difícil)", "Estrito", "Seguro", "Avalanche", "Campo minado", "Ritmo dinâmico", "Justo", "Prática",
 		"Compasso", "Velocidade da música", "Marcador", "Ramo", "Auto", "Normal", "Experiente", "Mestre",
-		"←→: compasso  L/R: 5 compassos  ↑↓: velocidade da música  X: marcador  Y: próximo marcador", "Guia de ramos",
-		"%d compassos até o próximo ramo", "Sem condição de ramo", "Calibrar deslocamento", "Toque Don no ritmo do som", "Salvar",
-		"Deslocamento %+d ms (%d toques)", "Iniciar", "Sem regras especiais", "Um RUIM (incluindo erros)\nreinicia a música",
-		"Um RUIM termina a música\n(falhou)", "Esconde as notas\n(os nomes continuam visíveis)", "Esconde as notas e os nomes",
-		"As notas somem\nao se aproximar do círculo", "Só se vê perto do círculo\nA luz diminui com o combo",
-		"A música termina após 25 s\nBOM e OK dão mais tempo", "Como Cronometrado, mas os acertos\ndão menos tempo", "OK vira RUIM",
-		"OK vira BOM", "Cada nota rola\nem velocidade aleatória", "Algumas notas viram bombas\nNão acerte as bombas",
-		"Tocar bem acelera a música (até x2)\nErros a trazem de volta ao normal", "Bater onde não há nota\nconta como RUIM",
-		"Pause para escolher o compasso a treinar\nMude velocidade, marcadores e ramo (sem recorde)", "Abrindo o teclado…",
-		"Contagem ao retomar", "Efeitos sonoros próprios", "Guia de botões", "Música aleatória", "Todas", "Sons próprios carregados",
-		"Nenhum som próprio encontrado", "Favoritos", "Adicionada aos favoritos", "Removida dos favoritos", "Personagem", "Dançarinos",
-		"Embaixo", "Em cima", "Som do tambor", "Notas", "Fundo", "Fechar", "Ordenar", "Por pasta", "Título", "Subtítulo", "★ Maior a menor",
-		"★ Menor a maior", "%s (notas grandes)", "Taxa de BOM", "Batidas do rufar grande", "Batidas no balão", "Batidas no kusudama", ">= %s",
-		"< %s", "<= %s", "= %s", "> %s", "!= %s", "fixo", "Não há mais ramos", "2.º toque",
+		"←→: compasso  L/R: 5 compassos  ↑↓: velocidade da música  X: marcador  Y: próximo marcador", "Guia de ramos", "em %d compassos",
+		"Sem condição de ramo", "Calibrar deslocamento", "Toque Don no ritmo do som", "Salvar", "Deslocamento %+d ms (%d toques)", "Iniciar",
+		"Sem regras especiais", "Um RUIM (incluindo erros)\nreinicia a música", "Um RUIM termina a música\n(falhou)",
+		"Esconde as notas\n(os nomes continuam visíveis)", "Esconde as notas e os nomes", "As notas somem\nao se aproximar do círculo",
+		"Só se vê perto do círculo\nA luz diminui com o combo", "A música termina após 25 s\nBOM e OK dão mais tempo",
+		"Como Cronometrado, mas os acertos\ndão menos tempo", "OK vira RUIM", "OK vira BOM", "Cada nota rola\nem velocidade aleatória",
+		"Algumas notas viram bombas\nNão acerte as bombas", "Tocar bem acelera a música (até x2)\nErros a trazem de volta ao normal",
+		"Bater onde não há nota\nconta como RUIM", "Pause para escolher o compasso a treinar\nMude velocidade, marcadores e ramo (sem recorde)",
+		"Abrindo o teclado…", "Contagem ao retomar", "Efeitos sonoros próprios", "Guia de botões", "Música aleatória", "Todas",
+		"Sons próprios carregados", "Nenhum som próprio encontrado", "Favoritos", "Adicionada aos favoritos", "Removida dos favoritos",
+		"Personagem", "Dançarinos", "Embaixo", "Em cima", "Som do tambor", "Notas", "Fundo", "Fechar", "Ordenar", "Por pasta", "Título",
+		"Subtítulo", "★ Maior a menor", "★ Menor a maior", "%s (notas grandes)", "Taxa de BOM", "Batidas do rufar grande", "Batidas no balão",
+		"Batidas no kusudama", ">= %s", "< %s", "<= %s", "= %s", "> %s", "!= %s", "fixo", "Não há mais ramos", "2.º toque",
 		"Conta um 2.º toque sem soltar a tela\nON: para jogar com duas canetas\nOFF: para jogar com uma", "Volume do tambor", "Volume da música",
 	},
 	{	// NL
@@ -278,9 +276,9 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Notenanimatie", "Score", "Normaal", "Shin-uchi", "Speler", "Speciaal", "Training", "Perfect", "Onzichtbaar", "Verborgen", "Zaklamp",
 		"Op tijd", "Op tijd (zwaar)", "Strikt", "Veilig", "Lawine", "Mijnenveger", "Dynamische beat", "Strak", "Oefenen", "Maat",
 		"Nummersnelheid", "Bladwijzer", "Tak", "Auto", "Normaal", "Expert", "Meester",
-		"←→: maat  L/R: 5 maten  ↑↓: nummersnelheid  X: bladwijzer  Y: volgende bladwijzer", "Takgids", "Nog %d maten tot de volgende tak",
-		"Geen takvoorwaarde", "Offset kalibreren", "Sla Don in de maat van het geluid", "Opslaan", "Offset %+d ms (%d slagen)", "Starten",
-		"Geen speciale regels", "Een SLECHT (ook gemist)\nstart het nummer opnieuw", "Een SLECHT beëindigt het nummer\n(mislukt)",
+		"←→: maat  L/R: 5 maten  ↑↓: nummersnelheid  X: bladwijzer  Y: volgende bladwijzer", "Takgids", "over %d maten", "Geen takvoorwaarde",
+		"Offset kalibreren", "Sla Don in de maat van het geluid", "Opslaan", "Offset %+d ms (%d slagen)", "Starten", "Geen speciale regels",
+		"Een SLECHT (ook gemist)\nstart het nummer opnieuw", "Een SLECHT beëindigt het nummer\n(mislukt)",
 		"Verbergt de noten\n(namen blijven zichtbaar)", "Verbergt noten en namen", "Noten vervagen vlak\nvoor de cirkel",
 		"Alleen rond de cirkel zichtbaar\nHet licht krimpt met je combo", "Het nummer stopt na 25 seconden\nGOED en OK geven extra tijd",
 		"Zoals Op tijd, maar slagen\ngeven minder tijd", "OK wordt SLECHT", "OK wordt GOED", "Elke noot scrollt\nmet een willekeurige snelheid",
@@ -309,7 +307,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"Анимация нот", "Очки", "Обычные", "Шин-учи", "Игрок", "Особое", "Тренировка", "Идеально", "Невидимка", "Скрытые", "Фонарик", "На время",
 		"На время (сложно)", "Строго", "Безопасно", "Лавина", "Сапёр", "Динамичный ритм", "Без промахов", "Практика", "Такт", "Скорость песни",
 		"Закладка", "Ветка", "Авто", "Обычная", "Эксперт", "Мастер",
-		"←→: такт  L/R: 5 тактов  ↑↓: скорость песни  X: закладка  Y: следующая закладка", "Подсказка ветвей", "До следующей ветки тактов: %d",
+		"←→: такт  L/R: 5 тактов  ↑↓: скорость песни  X: закладка  Y: следующая закладка", "Подсказка ветвей", "тактов: %d",
 		"Нет условия ветвления", "Калибровка смещения", "Бейте Дон в такт звуку", "Сохранить", "Смещение %+d мс (ударов: %d)", "Начать",
 		"Без особых правил", "ПЛОХО (и пропуск)\nначинает песню заново", "ПЛОХО завершает песню\n(провал)", "Скрывает ноты\n(названия видны)",
 		"Скрывает ноты и названия", "Ноты исчезают\nу круга попадания", "Видно только около круга\nСвет сужается с ростом комбо",
@@ -333,7 +331,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"合格", "金合格", "不合格", "魂条", "良的数量", "可的数量", "不可的数量", "分数", "连打数", "击打数", "最大连击", "太鼓塔", "曲", "谱面", "精度", "即兴", "炸弹", "谱面中没有 WAVE",
 		"正在检查歌曲列表…", "正在更新歌曲列表…", "歌曲列表已更新", "全连击!", "十字键 / 触摸改变方向  吃掉咔音符吧", "A / 触摸: 再玩一次", "B: 返回选曲", "段位", "第%d首 / %d", "音符动画", "配分", "普通",
 		"真打", "玩家", "特殊", "特训", "完美", "隐身", "隐藏", "手电筒", "计时", "计时(困难)", "严格", "宽松", "雪崩", "扫雷", "动态节拍", "精准", "练习", "小节", "曲速", "书签", "分歧",
-		"自动", "普通", "玄人", "达人", "←→: 小节  L/R: 5小节  ↑↓: 曲速  X: 书签  Y: 下一个书签", "分歧指引", "距下一个分歧 %d 小节", "无分歧条件", "偏移校准", "请配合声音敲击咚", "保存",
+		"自动", "普通", "玄人", "达人", "←→: 小节  L/R: 5小节  ↑↓: 曲速  X: 书签  Y: 下一个书签", "分歧指引", "还有%d小节", "无分歧条件", "偏移校准", "请配合声音敲击咚", "保存",
 		"偏移 %+d ms(%d 次)", "开始", "没有特殊规则", "出现不可(包括漏打)\n就从头重来", "出现不可时演奏结束\n(未通过)", "隐藏音符\n(咚・咔的文字会显示)", "隐藏音符和文字", "音符接近判定框时\n会逐渐消失",
 		"只能看见判定框周围\n连击越多可见范围越小", "25秒后演奏结束\n打出良・可可以延长时间", "与计时相同\n但时间更难延长", "可会变成不可", "可会变成良", "每个音符的流动速度\n都不相同", "部分音符会变成炸弹\n请不要敲炸弹",
 		"打得好曲子会变快(最多2倍)\n失误会慢慢恢复原速", "在没有音符的地方敲击\n会算作不可", "暂停时可选择小节练习\n可改变曲速・书签・分歧(不记录成绩)", "正在打开键盘…", "继续时倒数", "替换音效", "按键说明", "随机歌曲", "全部",
@@ -350,7 +348,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"合格", "金合格", "不合格", "魂槽", "良的數量", "可的數量", "不可的數量", "分數", "連打數", "擊打數", "最大連段", "太鼓塔", "曲", "譜面", "精度", "即興", "炸彈", "譜面中沒有 WAVE",
 		"正在檢查歌曲列表…", "正在更新歌曲列表…", "歌曲列表已更新", "全連段!", "十字鍵 / 觸控改變方向  吃掉咔音符吧", "A / 觸控: 再玩一次", "B: 返回選曲", "段位", "第%d首 / %d", "音符動畫", "配分", "普通",
 		"真打", "玩家", "特殊", "特訓", "完美", "隱身", "隱藏", "手電筒", "計時", "計時(困難)", "嚴格", "寬鬆", "雪崩", "踩地雷", "動態節拍", "精準", "練習", "小節", "曲速", "書籤", "分歧",
-		"自動", "普通", "玄人", "達人", "←→: 小節  L/R: 5小節  ↑↓: 曲速  X: 書籤  Y: 下一個書籤", "分歧指引", "距下一個分歧 %d 小節", "無分歧條件", "偏移校準", "請配合聲音敲擊咚", "儲存",
+		"自動", "普通", "玄人", "達人", "←→: 小節  L/R: 5小節  ↑↓: 曲速  X: 書籤  Y: 下一個書籤", "分歧指引", "還有%d小節", "無分歧條件", "偏移校準", "請配合聲音敲擊咚", "儲存",
 		"偏移 %+d ms(%d 次)", "開始", "沒有特殊規則", "出現不可(包括漏打)\n就從頭重來", "出現不可時演奏結束\n(未通過)", "隱藏音符\n(咚・咔的文字會顯示)", "隱藏音符和文字", "音符接近判定框時\n會逐漸消失",
 		"只能看見判定框周圍\n連擊越多可見範圍越小", "25秒後演奏結束\n打出良・可可以延長時間", "與計時相同\n但時間更難延長", "可會變成不可", "可會變成良", "每個音符的流動速度\n都不相同", "部分音符會變成炸彈\n請不要敲炸彈",
 		"打得好曲子會變快(最多2倍)\n失誤會慢慢恢復原速", "在沒有音符的地方敲擊\n會算作不可", "暫停時可選擇小節練習\n可改變曲速・書籤・分歧(不記錄成績)", "正在開啟鍵盤…", "繼續時倒數", "替換音效", "按鍵說明", "隨機歌曲", "全部",
@@ -368,7 +366,7 @@ static const char* TEXT_TABLE[LANG_NUM][TEXT_NUM] = {
 		"최대 콤보", "타워", "곡", "채보", "정확도", "애드리브", "폭탄", "채보에 WAVE가 없습니다", "곡 목록 확인 중…", "곡 목록 업데이트 중…", "곡 목록을 업데이트했습니다", "풀 콤보!",
 		"십자 버튼 / 터치로 방향 전환  딱 노트를 먹자", "A / 터치: 다시 하기", "B: 곡 선택으로", "단위", "%d번째 곡 / %d", "음표 애니메이션", "점수 방식", "일반", "신우치", "플레이어", "특수", "특훈",
 		"완벽", "투명", "히든", "플래시라이트", "타이머", "타이머(매운맛)", "엄격", "무난", "눈사태", "지뢰찾기", "다이내믹 비트", "타이트", "연습", "마디", "곡 속도", "책갈피", "분기", "자동", "보통",
-		"현인", "달인", "←→: 마디  L/R: 5마디  ↑↓: 곡 속도  X: 책갈피  Y: 다음 책갈피", "분기 가이드", "다음 분기까지 %d마디", "분기 조건 없음", "오프셋 조정", "소리에 맞춰 쿵을 치세요", "저장",
+		"현인", "달인", "←→: 마디  L/R: 5마디  ↑↓: 곡 속도  X: 책갈피  Y: 다음 책갈피", "분기 가이드", "%d마디 후", "분기 조건 없음", "오프셋 조정", "소리에 맞춰 쿵을 치세요", "저장",
 		"오프셋 %+d ms (%d회)", "시작", "특별한 규칙 없음", "에구(놓침 포함)가 나오면\n처음부터 다시 시작", "에구가 나오면 연주 종료\n(클리어 실패)", "음표를 숨김\n(쿵・딱 글자는 표시)", "음표와 글자를 숨김",
 		"음표가 판정 원에 가까워지면\n사라져 갑니다", "판정 원 주변만 보입니다\n콤보가 늘면 보이는 범위가 좁아집니다", "25초가 지나면 연주 종료\n얼쑤・좋다로 시간이 늘어납니다", "타이머와 같지만\n시간이 잘 늘지 않습니다",
 		"좋다가 에구가 됩니다", "좋다가 얼쑤가 됩니다", "음표마다 흐르는 속도가\n제각각이 됩니다", "일부 음표가 폭탄이 됩니다\n폭탄은 치지 마세요", "잘 치면 곡이 빨라집니다(최대 2배)\n실수하면 원래 속도로 돌아갑니다",
@@ -783,6 +781,16 @@ void option_apply_volume() {
 	audio_set_music_volume(g_opt.music_volume / 100.0f);
 }
 
+// 判定の幅 k(0 = 良, 1 = 可, 2 = 不可)を変える。その値を基準に、ほかの幅を 良 ≦ 可 ≦ 不可 にそろえる
+static void set_judge_range(int k, double v) {
+	double* ranges[3] = { &g_opt.judge_perfect, &g_opt.judge_nice, &g_opt.judge_bad };
+	*ranges[k] = v;
+	for (int i = 0; i < 3; i++) {
+		if (i < k && *ranges[i] > v) *ranges[i] = v;
+		if (i > k && *ranges[i] < v) *ranges[i] = v;
+	}
+}
+
 bool option_handle_input() {
 
 	if (g_num_req == NF_NONE) return false;
@@ -850,12 +858,7 @@ bool option_handle_input() {
 		snprintf(hint, sizeof(hint), "%s (0 - 1)", tr(labels[f - NF_JUDGE0]));
 		snprintf(init, sizeof(init), "%g", *ranges[f - NF_JUDGE0]);
 		if (input_number(5, true, false, hint, init, &v) && v > 0 && v < 1.0) {
-			*ranges[f - NF_JUDGE0] = v;
-			// 入れた値を基準に、ほかの幅を 良 ≦ 可 ≦ 不可 にそろえる
-			for (int i = 0; i < 3; i++) {
-				if (i < f - NF_JUDGE0 && *ranges[i] > v) *ranges[i] = v;
-				if (i > f - NF_JUDGE0 && *ranges[i] < v) *ranges[i] = v;
-			}
+			set_judge_range(f - NF_JUDGE0, v);
 		}
 		break;
 	}
@@ -1243,6 +1246,9 @@ static void skin_menu(const touchPosition& tp, u32 kDown) {
 	}
 }
 
+// スキンの一覧は十字キーの上下で送り、B で閉じる。その間、同じボタンで曲のカーソルが動いたりフォルダが閉じたりしないようにする
+unsigned option_menu_keys() { return g_skin_menu ? KEY_DUP | KEY_DDOWN | KEY_B : 0; }
+
 // 言語の一覧(タッチで選ぶ。外をタッチすると閉じる)
 static void lang_menu(const touchPosition& tp, u32 kDown) {
 	const int cols = 3, rows = (LANG_NUM + cols - 1) / cols;
@@ -1535,7 +1541,7 @@ void option_draw(const touchPosition& tp, u32 kDown_in) {
 			snprintf(buf, sizeof(buf), "%.3f", *ranges[i]);
 			row_value(i, tr(labels[i]), buf, &tv, &trs, tp, kDown);
 			if (tv) g_num_req = NF_JUDGE0 + i;
-			if (trs) *ranges[i] = defaults[i];
+			if (trs) set_judge_range(i, defaults[i]);
 		}
 		break;
 	}

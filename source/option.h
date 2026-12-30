@@ -140,6 +140,7 @@ void option_draw(const touchPosition& tp, u32 kDown);
 void option_apply_volume();	// 設定の音量を音に反映する
 bool option_handle_input();
 bool option_calib_requested();
+unsigned option_menu_keys();	// 開いている一覧が使っているボタン(選曲には渡さない)
 bool option_input_pending();	// 数値入力のキーボードを開く予定がある	// オフセット調整の開始がタッチされた(読むと戻る)	// 数値入力のキーボード(描画フレームの外で呼ぶ)。開いたら true
 
 enum TEXT_KND {
