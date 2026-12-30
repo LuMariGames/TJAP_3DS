@@ -83,10 +83,15 @@ struct Note {
 	uint16_t hits;
 	float border;		// くす玉: この秒数(time から)までに割るとボーナスが大きい(-1 = 未設定)
 	uint8_t senote;		// ノーツの下に出す文字(SENOTE_KND)
+	uint16_t sec = 0;	// 何番目の #BRANCHSTART の中か(1 から。分岐していない所では使わない。小節線なども同じ)
 	float bpm;			// 文字を決めるための情報(解析時のみ使用)
 	float scroll;
-	double beat;		// 譜面の先頭からの位置(16分音符 = 1)
+	double beat;		// 譜面の先頭からの位置(16分音符 = 1。#HISPEED の分だけ速く・遅く進む)
 	double end_beat;	// 連打の終わりの位置(BMSCROLL/HBSCROLL 用)
+	float beat_i = 0, end_beat_i = 0;	// 同じく虚数部(複素数の #HISPEED)
+	float hs_re = 1, hs_im = 0;		// この音符を書いた所の #HISPEED
+	double pure_beat = 0;	// #HISPEED を含めない位置(文字を決めるための情報。解析時のみ使用)
+	uint32_t def = 0;	// 譜面に書かれた順(同じ所に重なった音符・連打のどちらを叩くかを決めるのに使う)
 	float speed_y;		// 縦の速さ px/秒(#SCROLL の虚数部。正なら下から上へ流れる。TJAPlayer3 と同じ)
 	float bms_speed;	// BMSCROLL/HBSCROLL の時の px/16分音符
 	float bms_speed_y;	// 同じく縦(#SCROLL の虚数部)
@@ -106,6 +111,7 @@ struct Note {
 
 enum NOTE_FLAG {
 	NF_DORON = 1,		// OpenTaiko #ENABLEDORON: 音符を見せない(文字は見せる)
+	NF_GOGO = 2,		// #GOGOSTART 〜 #GOGOEND の中に書かれた音符(点数が 1.2 倍。叩いた時刻ではなく、音符ごとに決まる)
 };
 
 // ノーツの下に出す文字(TJAPlayer3 の SENotes と同じ決め方)
@@ -131,11 +137,14 @@ enum SENOTE_KND {
 struct BarLine {
 	double time;
 	double beat;
+	float beat_i = 0;
+	float hs_re = 1, hs_im = 0;
 	float speed;
 	float speed_y;
 	float bms_speed;
 	float bms_speed_y;
 	uint8_t branch;
+	uint16_t sec = 0;
 	uint8_t dir;
 	bool visible;
 	uint8_t smode = 0;	// SCROLL_MODE(音符と同じ)
@@ -146,7 +155,11 @@ struct TempoPoint {
 	double time;
 	double beat;
 	double bpm;
+	double beat_i = 0;		// beat の虚数部
+	double pure_beat = 0;	// #HISPEED を含めない拍(絵を拍に合わせて動かすのに使う)
+	float hs_re = 1, hs_im = 0;	// ここからの #HISPEED(beat は BPM × これの速さで進む)
 	uint8_t branch;
+	uint16_t sec = 0;
 	bool bpmchange = false;	// 譜面の始まりと #BPMCHANGE(ノーツの口パクをここから数え直す。OpenTaiko と同じ)
 };
 
@@ -156,6 +169,8 @@ struct JposMove {
 	float duration;		// 秒
 	float dx, dy;		// 3DS の画面での移動量(px)
 	uint8_t branch;
+	uint16_t sec = 0;
+	bool home = false;	// 元の位置に戻す(何曲かを1つにまとめた譜面で、次の曲に移る時)
 };
 
 // #LYRIC
@@ -163,6 +178,7 @@ struct Lyric {
 	double time;
 	std::string text;
 	uint8_t branch;
+	uint16_t sec = 0;
 };
 
 // 段位道場(#NEXTSONG)の1曲
@@ -171,6 +187,7 @@ struct DanSong {
 	int scoreinit, scorediff;
 	double curtain_time;	// 幕が下りる時刻(#NEXTSONG の位置)
 	double start_time;		// 音源を鳴らし始める時刻(幕の 6.2 秒 + 1 秒後。TJAPlayer3 と同じ)
+	int songvol = -1;		// この曲の SONGVOL(何曲かを1つにまとめた譜面。-1 = 譜面全体の SONGVOL)
 };
 
 // 段位道場の合格条件(EXAM1〜)
@@ -202,7 +219,7 @@ enum SCROLL_MODE {
 };
 
 enum GAUGE_INCR {
-	GAUGEINCR_NORMAL = 0,	// 1打の増え方を整数に切り捨て(TJAPlayer3 の既定)
+	GAUGEINCR_NORMAL = 0,	// 既定。1打の増え方を 0.01 単位で切り捨て(FLOOR と同じ)
 	GAUGEINCR_FLOOR,
 	GAUGEINCR_ROUND,
 	GAUGEINCR_CEILING,
@@ -218,12 +235,15 @@ enum EVENT_KND {
 	EVENT_MERGELANE,
 	EVENT_DORON_ON,		// OpenTaiko #ENABLEDORON: この時刻から画面の音符をすべて隠す
 	EVENT_DORON_OFF,
+	EVENT_NEXTSONG,		// 段位道場の #NEXTSONG: 分岐を普通に戻し、分岐の集計と #LEVELHOLD もやめる
 };
 
 struct ChartEvent {
 	double time;
 	uint8_t type;
 	uint8_t branch;
+	uint16_t sec = 0;
+	uint8_t song = 0;	// EVENT_NEXTSONG: 何曲目が始まるか(0 から)
 };
 
 // 分岐の条件(OpenTaiko と同じく、1文字目が大文字なら大きい音符だけを数える。s は大文字小文字を区別しない)
@@ -264,6 +284,8 @@ struct BranchPoint {
 	int range;			// BRANCH_RANGE
 	double x, y;		// 玄人 / 達人 の条件値
 	uint8_t branch;		// この分岐命令自体が属する分岐
+	uint16_t sec = 0;	// 何番目の #BRANCHSTART か(1 から)
+	uint8_t hold = 0;	// #LEVELHOLD がある分岐(1 << BRANCH_*)。その分岐に決まったら、以後は固定
 };
 
 struct Chart {
