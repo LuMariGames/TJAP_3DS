@@ -7,6 +7,7 @@ struct GameResult {
 	int perfect;
 	int nice;
 	int bad;
+	int mine;		// 叩いた爆弾と、爆発した導火線の数
 	int roll;
 	int max_combo;
 	bool cleared;
