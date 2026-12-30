@@ -298,10 +298,12 @@ static bool cache_valid(const std::string& raw) {
 
 // ---- キーボードを開く間は、裏の処理をすべて止める(SD カードや CPU を取り合うと、開くまでに数秒かかる)
 static volatile bool g_bg_quit = false;
+static volatile bool g_pv_quit = false;	// 試聴のスレッドを終わらせる
 static volatile int g_bg_hold = 0;			// 止めておくように頼まれている数(メインのスレッドだけが変える)
 static volatile bool g_bg_paused = false;	// 演奏中(読み込み・演奏・結果の画面)は止める
 static __thread bool t_is_bg = false;		// 裏の確認のスレッド(同じ処理をメインから呼ぶ時は待たない)
 static volatile bool g_bg_waiting = false;	// 裏の確認が止まって待っている
+static bool bg_quitting() { return t_is_bg && g_bg_quit; }	// 終了する時は、長い処理の途中でもやめる
 
 void select_bg_hold(bool hold) {
 	g_bg_hold = g_bg_hold + (hold ? 1 : -1);
@@ -338,6 +340,7 @@ static void cache_load(const std::string& root) {
 
 	for (size_t i = 2; i < lines.size(); i++) {
 		bg_gate();
+		if (bg_quitting()) return;	// 途中までの一覧は使われない(この後の確認もすぐ中止になる)
 		std::vector<std::string> f = split(lines[i], '\t');
 		if (f.size() == 2 && f[0] == "R") {	// 曲フォルダ直下にあるもの: R name
 			g_cache_root.push_back(f[1]);
@@ -459,7 +462,7 @@ static bool list_dir_fs(const std::string& dir, std::vector<DirEntry>& out) {
 
 	static FS_DirectoryEntry ents[32];
 	static uint8_t name8[0x106 * 3 + 1];
-	for (int guard = 0; guard < 10000; guard++) {
+	for (int guard = 0; guard < 10000 && !bg_quitting(); guard++) {
 		u32 got = 0;
 		if (R_FAILED(FSDIR_Read(h, &got, 32, ents)) || got == 0) break;
 		for (u32 i = 0; i < got; i++) {
@@ -488,7 +491,7 @@ static bool list_dir(const std::string& dir, std::vector<DirEntry>& out) {
 	DIR* d = opendir(dir.c_str());
 	if (d == NULL) return false;
 	struct dirent* ent;
-	while ((ent = readdir(d)) != NULL) {
+	while (!bg_quitting() && (ent = readdir(d)) != NULL) {
 		DirEntry e;
 		e.name = ent->d_name;
 		e.size = -1;
@@ -535,6 +538,10 @@ static void scan_dir(const std::string& dir, int depth, int genre, ScanProgressF
 
 	std::vector<DirEntry> entries;
 	{ SCANLOG_BEGIN; bool ok = list_dir(dir, entries); SCANLOG_END(0); if (!ok) return; }
+	if (bg_quitting()) {	// 一覧は途中までかもしれない
+		g_scan_abort = true;
+		return;
+	}
 
 	// 成績の書き換えの途中で電源が切れていたら、一時ファイルから戻す(一覧を読んだついでなので、余分に読まない)
 	for (size_t i = 0; i < entries.size(); i++) {
@@ -749,7 +756,11 @@ void select_relocalize() {
 // 一覧ができた後の仕上げ(タワーの参照先、並べ替え、曲数、成績の入れ物)
 // 言語に合わせた曲名と並べ替え(重いので、少しずつ写す一覧は裏のスレッドで済ませておく)
 static void prepare_list(std::vector<SongEntry>& songs, std::vector<Genre>& genres) {
-	for (size_t i = 0; i < songs.size(); i++) { bg_gate(); song_localize(songs[i]); }
+	for (size_t i = 0; i < songs.size(); i++) {
+		bg_gate();
+		if (bg_quitting()) return;	// 終了する時は、もう使われない
+		song_localize(songs[i]);
+	}
 	for (size_t i = 0; i < genres.size(); i++) {
 		Genre& g = genres[i];
 		if (!g.name_base.empty()) g.name = loc_pick(g.name_loc, 'T', g.name_base, false);
@@ -840,7 +851,7 @@ static std::string g_snap_key;				// 最後に写した後のカーソル(これ
 
 static bool bg_progress(int songs) {
 	g_bg_count = songs;
-	if (g_bg_incremental && !g_snap_ready && songs > 0) {
+	if (g_bg_incremental && !g_snap_ready && !g_bg_quit && songs > 0) {
 		double now = sys_time();
 		if (g_snap_t < 0 || now - g_snap_t >= SNAP_INTERVAL) {
 			g_snap_songs = *S;		// 裏のスレッドが作っている途中の一覧の写し
@@ -933,6 +944,14 @@ static void bg_join() {
 	g_bg_thread = NULL;
 	S = &g_songs;
 	G = &g_genres;
+}
+
+// 終了する時に、裏の処理すべてに先に知らせる。1 つずつ止めて待つと、その間も残りが SD カードと CPU を使い続けて長引く
+void select_quit_begin() {
+	g_bg_quit = true;
+	g_pv_quit = true;
+	music_open_cancel(true);
+	score_loader_quit();
 }
 
 void select_bg_stop() {
@@ -1268,7 +1287,6 @@ struct PreviewReq { std::string path; double demostart; };
 static PreviewReq g_pv_req;			// 流してほしい曲(path が空 = 止める)。g_pv_lock で守る
 static LightLock g_pv_lock;
 static bool g_pv_lock_init = false;
-static volatile bool g_pv_quit = false;
 static Thread g_pv_thread = NULL;
 
 static void pv_request(const std::string& path, double demostart) {
