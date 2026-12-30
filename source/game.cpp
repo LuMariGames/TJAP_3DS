@@ -53,9 +53,13 @@ static std::string g_wave_path;
 // 譜面の時刻 = g_clk_t0 + (sys_time() - g_clk_s0) × g_speed(曲の速さ。れんしゅう・ダイナミックビートで変わる)
 static double g_clk_t0, g_clk_s0;
 static double g_speed = 1.0;
+static double g_pr_speed = 1.0;		// 曲のはやさ(設定・れんしゅうで選んだもの。ダイナミックビートは含めない)
 static bool g_auto;				// オート(れんしゅうでは演奏中に切り替えられるので、設定とは別に持つ)
 static unsigned g_spm;				// とくしゅ(SPECIAL_BIT の組み合わせ。段位道場・タワーでは れんしゅう を使わない)
 static inline bool spm(int m) { return (g_spm & SPECIAL_BIT(m)) != 0; }
+// 実際の時間での幅(秒)を、譜面の時刻での幅に直す。曲のはやさを変えても、判定の幅やオートの連打の速さは変わらない
+// (OpenTaiko と同じ。ダイナミックビートで変わる分は含めない)
+static inline double judge_window(double sec) { return sec * g_pr_speed; }
 static bool g_paused;
 static double g_paused_at;
 static volatile bool g_suspended;	// ホーム画面にいる間(戻ってポーズにするまで)。時計は g_suspended_at で止める
@@ -80,7 +84,12 @@ static std::vector<size_t> g_bar_beat_past;	// BPM が負になる譜面で、�
 static bool g_beat_back;
 #define BAR_LINGER_MAX 32
 static bool draw_bar(size_t i, double t, bool draw = true);
-static int g_branch;			// 現在の分岐(普通/玄人/達人)
+static int g_branch;			// 現在の分岐(普通/玄人/達人)。#BRANCHSTART の 1 小節前に決まる
+static int g_branch_prev;		// 切り替わる前の分岐(切り替わりの演出用)
+static double g_branch_t;		// 最後に切り替わった時刻
+static size_t g_branch_play;	// 判定枠を通っている #BRANCHSTART の番号(0 = まだ分岐していない)
+static bool g_gogo_b[4];		// ゴーゴータイムか(分岐ごと。通っていない分岐の #GOGOSTART / #GOGOEND も数える)
+static double g_gogo_bt[4];		// それが変わった時刻
 static bool g_levelhold;
 static bool g_gogo;
 static double g_gogo_t = -1e9;	// ゴーゴータイムが始まった/終わった時刻(炎とレーンの出入りの演出)
@@ -111,6 +120,8 @@ static int g_sec_roll, g_sec_perfect, g_sec_nice, g_sec_bad, g_sec_score;	// #SE
 // 大きい音符(大ドン・大カツ・手つなぎ)だけの集計と、風船の打数(分岐の P, PP, JP, JG, JB, R, rb, RB)
 static int g_sec_perfect_big, g_sec_nice_big, g_sec_bad_big, g_sec_roll_big, g_sec_balloon, g_sec_balloon_big;
 static bool g_score_big;	// add_score(J_BAD / J_THROUGH) の音符が大きい音符か
+static bool g_score_gogo;	// 点を付ける音符がゴーゴータイムの中にあるか(叩いた時刻ではなく、譜面での音符の位置で決まる)
+static int g_score_branch;	// その音符の分岐(魂ゲージの増え方を決める)
 static void reset_sec_counts() {
 	g_sec_roll = g_sec_perfect = g_sec_nice = g_sec_bad = g_sec_score = 0;
 	g_sec_perfect_big = g_sec_nice_big = g_sec_bad_big = g_sec_roll_big = g_sec_balloon = g_sec_balloon_big = 0;
@@ -120,7 +131,9 @@ static int g_cur_balloon;		// 表示中の風船の残り
 static double g_roll_disp_until;
 
 // ---- ゲージ(GAUGEINCR で1打の増え方が小数になることがあるので double)
-static double g_gauge, g_gauge_perfect, g_gauge_nice, g_gauge_bad;
+static double g_gauge;
+struct GaugeInc { double perfect, nice, bad; };
+static GaugeInc g_gauge_inc[4];	// 1打の増え方。音符の数が分岐ごとに違うので、分岐ごとに持つ(BRANCH_COMMON は使わない)
 static int g_gauge_norma, g_gauge_soul;
 
 // ---- 譜面の演出命令
@@ -134,7 +147,8 @@ static TempoPoint g_tempo_cur;
 // ノーツの口パクを数え始めた時刻(OpenTaiko の ctChipAnime を作り直した時): 始まり・最初の小節線・#BPMCHANGE
 static double g_anim_reset_t;
 static bool g_anim_bar_reset;
-static double g_beat_now;			// 今の位置(16分音符 = 1。BMSCROLL/HBSCROLL 用)
+static double g_beat_now;			// 今の拍(16分音符 = 1。絵を拍に合わせて動かすのに使う)
+static double g_vbeat, g_vbeat_i;	// 今の位置(BMSCROLL/HBSCROLL 用。#HISPEED の分だけ速く・遅く進む)とその虚数部
 static size_t g_lyric_ptr;
 static bool g_info_hide_credit;			// 曲名の欄の譜面作者を1行目に出す(歌詞が出ている間)
 static int g_lyric_idx;				// 表示中の #LYRIC(-1 = なし)
@@ -145,6 +159,7 @@ static bool g_dan;					// 段位道場の譜面
 static int g_dan_seg = -1;			// 音源を開いている曲
 static double g_music_base = 0;		// 今の音源を鳴らし始める譜面の時刻(普通の譜面は 0)
 static double g_dan_fade = -1;		// 次の曲へ移る前に音を小さくし始めた時刻
+static bool g_dan_checked;			// 今の曲の終わりに、合格できるかを確かめた
 static bool g_dan_failed;			// 途中で不合格が決まって終わった
 static int g_dan_total;				// 段位道場の音符の数(残りの数を出すため)
 static std::string g_song_dir;
@@ -161,6 +176,7 @@ static ExamState g_exam[EXAM_MAX];
 static int g_shin_add[SEG_MAX], g_shin_cur;
 struct SegStat { int perfect, nice, bad, roll, score, combo, max_combo, total, adlib, mine; };
 static SegStat g_segst[SEG_MAX];
+static bool g_seg_branch[SEG_MAX];	// 分岐のある曲か
 
 // 読み込みに失敗した時の音楽ファイル名(TJA の WAVE: に書かれた名前)
 static std::string g_error_file;
@@ -177,6 +193,7 @@ static double g_life_inv_until = -100;	// 当たってから少しの間は減�
 static double g_life_hit_t = -100;
 static bool g_tower_over;				// ライフが無くなって終わった
 static bool g_special_over;				// とくしゅ「かんぺき」で不可を出して終わった
+static bool play_over() { return g_special_over || g_tower_over || g_dan_failed; }	// 途中で終わることが決まった(この後は判定しない。OpenTaiko と同じ)
 static bool g_special_restart;			// とくしゅ「とっくん」で不可を出した(次のフレームで最初から)
 // 階(OpenTaiko と同じく小節線を 1 本越えるごとに 1 階上がる。最上階 = 小節の数)
 static int g_floor, g_floor_total;
@@ -229,10 +246,20 @@ static int g_kusu_fx;				// 割れた / 割れなかった の演出
 static double g_kusu_fx_t;			// 演出を始めた時刻
 static double g_kusu_hit_t = -10;	// 最後に叩いた時刻(揺らす)
 static bool g_kusu_late;			// 境目を過ぎてから割った(ボーナスが小さい)
-static bool g_kusu_fx_gogo;			// 割った時がゴーゴータイム(6000 点)
+static bool g_kusu_fx_gogo;			// ゴーゴータイムの中のくす玉(6000 点)
 
-static inline bool visible_branch(int b) {
-	return b == BRANCH_COMMON || b == g_branch;
+// 分岐は1小節前に決まるが、差し替えるのは #BRANCHSTART から先だけ。流れている途中の小節は、前の分岐のまま残す
+// (TJAPlayer3・OpenTaiko と同じ)。そのため、どの分岐を通るかを #BRANCHSTART ごとに持つ
+static std::vector<uint8_t> g_sec_branch;	// [#BRANCHSTART の番号(1 から)]
+static void set_branch(int b, size_t from_sec) {
+	g_branch = b;
+	g_sec_branch.resize(g_chart.branches.size() + 1, (uint8_t)b);
+	for (size_t i = from_sec; i < g_sec_branch.size(); i++) g_sec_branch[i] = (uint8_t)b;
+}
+
+// 音符・小節線・命令などが、今通っている分岐のものか
+template <class T> static inline bool visible_item(const T& x) {
+	return x.branch == BRANCH_COMMON || (x.sec < g_sec_branch.size() && x.branch == g_sec_branch[x.sec]);
 }
 
 static inline bool is_hit_note(int type) {
@@ -288,10 +315,10 @@ static double ahead_of(float vx, float vy) {
 	return a;
 }
 
-static void obj_velocity(float speed, float speed_y, float bms, float bms_y, float bpm, int dir, int smode, float* vx, float* vy) {
-	if (smode != SCROLL_NORMAL) {	// 拍で動くので、その時の BPM での速さで見積もる
-		speed = bms * bpm / 15.0f;
-		speed_y = bms_y * bpm / 15.0f;
+static void obj_velocity(float speed, float speed_y, float bms, float bms_y, float bpm, float hs_re, float hs_im, int dir, int smode, float* vx, float* vy) {
+	if (smode != SCROLL_NORMAL) {	// 拍で動くので、その時の BPM・#HISPEED での速さで見積もる
+		speed = (bms * hs_re - bms_y * hs_im) * bpm / 15.0f;
+		speed_y = (bms * hs_im + bms_y * hs_re) * bpm / 15.0f;
 	}
 	*vx = speed * DIR_X[dir & 7];
 	*vy = speed_y != 0 ? speed_y : speed * DIR_Y[dir & 7];
@@ -305,11 +332,20 @@ static void calc_view_ahead() {
 	g_bar_ahead = 10;
 	g_note_ahead_v.assign(g_chart.notes.size(), 10.0f);
 	g_bar_ahead_v.assign(g_chart.bars.size(), 10.0f);
+	// 拍で動く方式では、そこへ来るまでに BPM や #HISPEED が下がっていると、もっと早くから画面に入ってくる。いちばん遅い所の速さで見積もる
+	double min_rate = 1e30;
+	if (g_chart.scroll_mode != SCROLL_NORMAL)
+		for (const TempoPoint& p : g_chart.tempo) min_rate = std::min(min_rate, fabs(p.bpm) * hypot(p.hs_re, p.hs_im));
+	auto slow = [min_rate](int smode, float b, float hr, float hi) {
+		if (smode == SCROLL_NORMAL || min_rate > 1e29) return 1.0;
+		const double r = fabs(b) * hypot(hr, hi);
+		return r <= min_rate ? 1.0 : min_rate < 1e-6 ? 600.0 : std::min(600.0, r / min_rate);
+	};
 	for (size_t i = 0; i < g_chart.notes.size(); i++) {
 		const Note& n = g_chart.notes[i];
 		float vx, vy;
-		obj_velocity(n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.bpm, n.dir, n.smode, &vx, &vy);
-		double a = ahead_of(vx, vy);
+		obj_velocity(n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.bpm, n.hs_re, n.hs_im, n.dir, n.smode, &vx, &vy);
+		double a = ahead_of(vx, vy) * slow(n.smode, n.bpm, n.hs_re, n.hs_im);
 		if (n.move != 0) a = 600;			// 動き出すまで画面内で止まっている
 		if (n.appear > 0 && n.appear < a) a = n.appear;
 		if (a > g_note_ahead) g_note_ahead = a;
@@ -319,23 +355,14 @@ static void calc_view_ahead() {
 	for (size_t i = 0; i < g_chart.bars.size(); i++) {
 		const BarLine& b = g_chart.bars[i];
 		float vx, vy;
-		obj_velocity(b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, (float)bpm, b.dir, b.smode, &vx, &vy);
-		double a = ahead_of(vx, vy);
+		obj_velocity(b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, (float)bpm, b.hs_re, b.hs_im, b.dir, b.smode, &vx, &vy);
+		double a = ahead_of(vx, vy) * slow(b.smode, (float)bpm, b.hs_re, b.hs_im);
 		if (a > g_bar_ahead) g_bar_ahead = a;
 		if (a > g_bar_ahead_v[i]) g_bar_ahead_v[i] = (float)a;
 	}
-	double k = 1.0;
-	if (g_chart.scroll_mode != SCROLL_NORMAL) {
-		// BPM が途中で下がると見積もりより早く入ってくるので余裕を持たせる
-		double mn = bpm;
-		for (size_t i = 0; i < g_chart.tempo.size(); i++) if (g_chart.tempo[i].bpm > 0 && g_chart.tempo[i].bpm < mn) mn = g_chart.tempo[i].bpm;
-		k = bpm / mn;
-		g_note_ahead *= k;
-		g_bar_ahead *= k;
-	}
-	// 1 つずつの見積もりにも同じ余裕を持たせ、上限は全体と同じ 600 秒
-	for (size_t i = 0; i < g_note_ahead_v.size(); i++) g_note_ahead_v[i] = (float)std::min(600.0, g_note_ahead_v[i] * k * 1.5 + 1.0);
-	for (size_t i = 0; i < g_bar_ahead_v.size(); i++) g_bar_ahead_v[i] = (float)std::min(600.0, g_bar_ahead_v[i] * k * 1.5 + 1.0);
+	// 1 つずつの見積もりには余裕を持たせ、上限は全体と同じ 600 秒
+	for (size_t i = 0; i < g_note_ahead_v.size(); i++) g_note_ahead_v[i] = (float)std::min(600.0, g_note_ahead_v[i] * 1.5 + 1.0);
+	for (size_t i = 0; i < g_bar_ahead_v.size(); i++) g_bar_ahead_v[i] = (float)std::min(600.0, g_bar_ahead_v[i] * 1.5 + 1.0);
 	if (g_note_ahead > 600) g_note_ahead = 600;
 	if (g_bar_ahead > 600) g_bar_ahead = 600;
 }
@@ -348,20 +375,25 @@ static void calc_view_ahead() {
 static inline double snap_dist(double ref, double d, double v) {
 	return floor((ref + d) * v + 0.5) - floor(ref * v + 0.5);
 }
-static void obj_offset(double dt, double db, float speed, float speed_y, float bms, float bms_y, int dir, int smode, float* ox, float* oy,
-	double ref_t = 0, double ref_b = 0, bool snap = false) {
+// 拍での距離。複素数の #HISPEED を使うと虚数部を持つ
+struct BeatDist { double re, im; };
+static void obj_offset(double dt, BeatDist db, float speed, float speed_y, float bms, float bms_y, int dir, int smode, float* ox, float* oy,
+	double ref_t = 0, bool snap = false) {
 
 	double d, dy;
+	bool vert;		// 縦の動きが #DIRECTION でなく、複素数の SCROLL・#HISPEED で決まる
 	if (smode == SCROLL_NORMAL) {	// 方式は音符・小節線ごと(譜面の途中で切り替わる)
 		d = snap ? snap_dist(ref_t, dt, speed) : dt * speed;
 		dy = snap ? snap_dist(ref_t, dt, speed_y) : dt * speed_y;
+		vert = speed_y != 0;
 	}
-	else {
-		d = snap ? snap_dist(ref_b, db, bms) : db * bms;
-		dy = snap ? snap_dist(ref_b, db, bms_y) : db * bms_y;
+	else {		// SCROLL × 拍(複素数の掛け算)
+		d = snap ? snap_dist(g_vbeat, db.re, bms) - snap_dist(g_vbeat_i, db.im, bms_y) : db.re * bms - db.im * bms_y;
+		dy = snap ? snap_dist(g_vbeat, db.re, bms_y) + snap_dist(g_vbeat_i, db.im, bms) : db.re * bms_y + db.im * bms;
+		vert = bms_y != 0 || fabs(db.im) > 1e-6;
 	}
 	*ox = (float)(d * DIR_X[dir & 7]);
-	*oy = (float)(speed_y != 0 || bms_y != 0 ? dy : d * DIR_Y[dir & 7]);
+	*oy = (float)(vert ? dy : d * DIR_Y[dir & 7]);
 }
 
 // ノーツが今見えるか(#SUDDEN の出現時刻)
@@ -390,34 +422,35 @@ static float split_offset(int type) {
 
 static void note_pos(const Note& n, double t, float* x, float* y, float* x2, float* y2) {
 
-	double dt = n.time - t, db = n.beat - g_beat_now;
-	double dt_end = n.end_time - t, db_end = n.end_beat - g_beat_now;
+	double dt = n.time - t, dt_end = n.end_time - t;
+	BeatDist db = { n.beat - g_vbeat, n.beat_i - g_vbeat_i }, db_end = { n.end_beat - g_vbeat, n.end_beat_i - g_vbeat_i };
 	bool snap = true;
 	if (n.move != 0 && dt > n.move) {
 		snap = false;	// 止まっている間は、そのまま丸める(共通の進みで丸めると止まった物が震える)	// #SUDDEN: 動き出すまでは判定の move 秒前の位置で止まる
-		double sdt = dt - n.move, sdb = db - n.move * n.bpm / 15.0;
+		const double b = n.move * n.bpm / 15.0;
+		dt_end += n.move - dt;
 		dt = n.move;
-		db = n.move * n.bpm / 15.0;
-		dt_end -= sdt;
-		db_end -= sdb;
-		(void)sdb;
+		db_end.re += b * n.hs_re - db.re;
+		db_end.im += b * n.hs_im - db.im;
+		db = { b * n.hs_re, b * n.hs_im };
 	}
 	float ox, oy;
 	float sy = split_offset(n.type);
-	obj_offset(dt, db, n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.dir, n.smode, &ox, &oy, t, g_beat_now, snap);
+	obj_offset(dt, db, n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.dir, n.smode, &ox, &oy, t, snap);
 	*x = g_jx + ox;
 	*y = g_jy + oy + sy;
 	if (x2) {
-		if (n.has_end) obj_offset(dt_end, db_end, n.end_speed, n.end_speed_y, n.end_bms, n.end_bms_y, n.end_dir, n.smode, &ox, &oy, t, g_beat_now, snap);
-		else obj_offset(dt_end, db_end, n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.dir, n.smode, &ox, &oy, t, g_beat_now, snap);
+		if (n.has_end) obj_offset(dt_end, db_end, n.end_speed, n.end_speed_y, n.end_bms, n.end_bms_y, n.end_dir, n.smode, &ox, &oy, t, snap);
+		else obj_offset(dt_end, db_end, n.speed, n.speed_y, n.bms_speed, n.bms_speed_y, n.dir, n.smode, &ox, &oy, t, snap);
 		*x2 = g_jx + ox;
 		*y2 = g_jy + oy + sy;
 	}
 }
 
-// 横に流れる普通の配置か(ノーツの下の文字や小節線をレーンに合わせて描ける)
-static inline bool is_plain_lane(int dir, float speed_y, float bms_y) {
-	return dir == 0 && speed_y == 0 && bms_y == 0 && g_jy == (float)NOTES_Y;
+// 横に流れる普通の配置か(ノーツの下の文字や小節線をレーンに合わせて描ける)。音符・小節線のどちらにも使う
+template <class T> static inline bool is_plain_lane(const T& o) {
+	if (o.dir != 0 || g_jy != (float)NOTES_Y) return false;
+	return o.smode == SCROLL_NORMAL ? o.speed_y == 0 : (o.bms_speed_y == 0 && fabs(o.beat_i - g_vbeat_i) < 1e-6);
 }
 
 // ---------------------------------------------------------------- 演出命令の進行
@@ -427,7 +460,7 @@ static void update_tempo(double t) {
 	const std::vector<TempoPoint>& tp = g_chart.tempo;
 	while (g_tempo_ptr < tp.size() && tp[g_tempo_ptr].time <= t) {
 		const TempoPoint& p = tp[g_tempo_ptr++];
-		if (p.branch == BRANCH_COMMON || p.branch == g_branch) {
+		if (visible_item(p)) {
 			g_tempo_cur = p;
 			// 負の BPM で時刻が戻った変更は、今から数え直す(OpenTaiko は通過した時に作り直す)
 			if (p.bpmchange) g_anim_reset_t = (p.time > t - 0.05) ? p.time : t;
@@ -437,7 +470,10 @@ static void update_tempo(double t) {
 		g_anim_bar_reset = true;
 		if (g_chart.bars[0].time > g_anim_reset_t) g_anim_reset_t = g_chart.bars[0].time;
 	}
-	g_beat_now = g_tempo_cur.beat + (t - g_tempo_cur.time) * g_tempo_cur.bpm / 15.0;
+	const double b = (t - g_tempo_cur.time) * g_tempo_cur.bpm / 15.0;
+	g_beat_now = g_tempo_cur.pure_beat + b;
+	g_vbeat = g_tempo_cur.beat + b * g_tempo_cur.hs_re;
+	g_vbeat_i = g_tempo_cur.beat_i + b * g_tempo_cur.hs_im;
 }
 
 // ---- キャラクター・踊り子の動きを進める拍
@@ -475,7 +511,7 @@ static bool anim_steady_now() {
 			g_anim_steady = true;
 			for (size_t i = g_tempo_ptr; i < tp.size(); i++) {
 				if (tp[i].time >= g_anim_seg_t + ANIM_STEADY_TIME) break;
-				if ((tp[i].branch == BRANCH_COMMON || tp[i].branch == g_branch) && tp[i].bpm != c.bpm) { g_anim_steady = false; break; }
+				if (visible_item(tp[i]) && tp[i].bpm != c.bpm) { g_anim_steady = false; break; }
 			}
 		}
 	}
@@ -522,7 +558,13 @@ static void update_jpos(double t) {
 	const std::vector<JposMove>& jp = g_chart.jpos;
 	while (g_jpos_ptr < jp.size() && jp[g_jpos_ptr].time <= t) {
 		const JposMove& m = jp[g_jpos_ptr++];
-		if (!(m.branch == BRANCH_COMMON || m.branch == g_branch)) continue;
+		if (!visible_item(m)) continue;
+		if (m.home) {	// 何曲かを1つにまとめた譜面の、次の曲の始まり
+			g_jpos_fx = g_jpos_tx = (float)NOTES_JUDGE_X;
+			g_jpos_fy = g_jpos_ty = (float)NOTES_Y;
+			g_jpos_active = false;
+			continue;
+		}
 		// 動いている途中で次が来たら、その命令の時刻での位置から動き直す(OpenTaiko と同じく、前の移動は途中で打ち切り)。
 		// 同じフレームに何個来ても、前の移動(一瞬で動くものも)を取りこぼさない
 		double fx = jpos_pos_at(m.time, false), fy = jpos_pos_at(m.time, true);
@@ -552,7 +594,7 @@ static void update_lyrics(double t) {
 	const std::vector<Lyric>& ly = g_chart.lyrics;
 	while (g_lyric_ptr < ly.size() && ly[g_lyric_ptr].time <= t) {
 		const Lyric& l = ly[g_lyric_ptr];
-		if (l.branch == BRANCH_COMMON || l.branch == g_branch) g_lyric_idx = (int)g_lyric_ptr;
+		if (visible_item(l)) g_lyric_idx = (int)g_lyric_ptr;
 		g_lyric_ptr++;
 	}
 }
@@ -609,28 +651,20 @@ static void calc_base_score() {
 
 	const int ceiling0 = ceiling;
 	// 達人譜面(分岐が無ければ全体)を基準に計算
-	int combo = 0, note_count = 0;
+	int combo = 0, note_count[4] = {};
 	double init_cnt = 0, diff_cnt = 0;
-	bool gogo = false;
-	size_t ev = 0;
 
 	for (size_t i = 0; i < c.notes.size(); i++) {
 
 		const Note& n = c.notes[i];
+		if (is_hit_note(n.type)) note_count[n.branch & 3]++;
 		if (n.branch != BRANCH_COMMON && n.branch != BRANCH_M) continue;
 
-		while (ev < c.events.size() && c.events[ev].time <= n.time) {
-			const ChartEvent& e = c.events[ev++];
-			if (e.branch != BRANCH_COMMON && e.branch != BRANCH_M) continue;
-			if (e.type == EVENT_GOGO_START) gogo = true;
-			else if (e.type == EVENT_GOGO_END) gogo = false;
-		}
-		double gm = gogo ? 1.2 : 1.0;
+		double gm = (n.flags & NF_GOGO) ? 1.2 : 1.0;
 
 		if (is_hit_note(n.type)) {
 			double special = (n.type == NOTE_BIG_DON || n.type == NOTE_BIG_KATSU) ? 2.0 : 1.0;
 			combo++;
-			note_count++;
 			init_cnt += gm * special;
 			int d = 0;
 			if (c.scoremode == 1) d = combo > 100 ? 10 : combo / 10;
@@ -699,38 +733,39 @@ static void calc_base_score() {
 		g_shin_cur = g_shin_add[0];
 	}
 
-	// 魂ゲージ(1打の増え方の丸め方は GAUGEINCR。既定は整数に切り捨て)
-	double base = note_count > 0 ? 10000.0 / note_count : 0;
-	switch (c.gauge_incr) {
-	case GAUGEINCR_FLOOR: base = floor(base * 100) / 100; break;
-	case GAUGEINCR_ROUND: base = floor(base * 100 + 0.5) / 100; break;
-	case GAUGEINCR_CEILING: base = ceil(base * 100) / 100; break;
-	case GAUGEINCR_NOTFIX: break;
-	default: base = floor(base); break;
-	}
-	g_gauge_perfect = base;
-	gauge_params(c.course, level, g_gauge_perfect, &g_gauge_nice, &g_gauge_bad, &g_gauge_norma, &g_gauge_soul);
-	if (c.gauge_incr == GAUGEINCR_NORMAL) {	// 今までどおり整数で計算する
-		g_gauge_nice = floor(g_gauge_nice);
-		g_gauge_bad = floor(g_gauge_bad);
-	}
-	// TOTAL: 全部良で満タンの TOTAL% だけ増えるようにする。可・不可は同じ割合で増減させる
-	if (c.total >= 0 && note_count > 0 && g_gauge_perfect > 0) {
-		double perfect = g_gauge_soul * (c.total / 100.0) / note_count;
-		double k = perfect / g_gauge_perfect;
-		g_gauge_perfect = perfect;
-		g_gauge_nice *= k;
-		g_gauge_bad *= k;
+	// 魂ゲージ(1打の増え方の丸め方は GAUGEINCR。既定は切り捨て。丸める細かさは OpenTaiko と同じくらいにする。
+	// 整数に丸めると、音符が何千もある段位の譜面で、全部良でも満タンにならない)
+	// 分岐のある譜面では、通っている分岐の音符の数で決める(OpenTaiko・TJAPlayer3 と同じ。どの分岐でも全部良なら同じだけ増える)
+	for (int b = BRANCH_N; b <= BRANCH_M; b++) {
+		GaugeInc& g = g_gauge_inc[b];
+		const int cnt = note_count[BRANCH_COMMON] + note_count[b];
+		double base = cnt > 0 ? 10000.0 / cnt : 0;
+		switch (c.gauge_incr) {
+		case GAUGEINCR_ROUND: base = floor(base * 100 + 0.5) / 100; break;
+		case GAUGEINCR_CEILING: base = ceil(base * 100) / 100; break;
+		case GAUGEINCR_NOTFIX: break;
+		default: base = floor(base * 100) / 100; break;		// NORMAL・FLOOR
+		}
+		g.perfect = base;
+		gauge_params(c.course, level, g.perfect, &g.nice, &g.bad, &g_gauge_norma, &g_gauge_soul);
+		// TOTAL: 全部良で満タンの TOTAL% だけ増えるようにする。可・不可は同じ割合で増減させる
+		if (c.total >= 0 && cnt > 0 && g.perfect > 0) {
+			double perfect = g_gauge_soul * (c.total / 100.0) / cnt;
+			double k = perfect / g.perfect;
+			g.perfect = perfect;
+			g.nice *= k;
+			g.bad *= k;
+		}
 	}
 #ifdef TJA_AUTOSTART	// 確認用
-	if (FILE* f = fopen("sdmc:/tja_debug.txt", "w")) { fprintf(f, "GAUGE init=%d diff=%d total=%g notes=%d perfect=%g nice=%g bad=%g norma=%d soul=%d\n", g_init, g_diff, c.total, note_count, g_gauge_perfect, g_gauge_nice, g_gauge_bad, g_gauge_norma, g_gauge_soul); fclose(f); }
+	if (FILE* f = fopen("sdmc:/tja_debug.txt", "w")) { fprintf(f, "GAUGE init=%d diff=%d total=%g notes=%d perfect=%g nice=%g bad=%g norma=%d soul=%d\n", g_init, g_diff, c.total, note_count[0] + note_count[BRANCH_M], g_gauge_inc[BRANCH_M].perfect, g_gauge_inc[BRANCH_M].nice, g_gauge_inc[BRANCH_M].bad, g_gauge_norma, g_gauge_soul); for (int b = 1; b < 4; b++) fprintf(f, "GAUGE%d notes=%d perfect=%g nice=%g bad=%g\n", b, note_count[0] + note_count[b], g_gauge_inc[b].perfect, g_gauge_inc[b].nice, g_gauge_inc[b].bad); fclose(f); }
 #endif
 }
 
-// ゲージの表示上の値(200 刻み)
-static inline int gauge_step(double v) {
-	return (int)(v / 200) * 200;
-}
+// 魂ゲージがクリアの線まであるか / 満タンか(足し算の誤差の分だけゆるめる)
+static inline bool gauge_reach(double v, int line) { return v >= line - 1e-6; }
+static bool gauge_cleared() { return g_gauge_soul > 0 && gauge_reach(g_gauge, g_gauge_norma); }
+static bool gauge_full() { return g_gauge_soul > 0 && gauge_reach(g_gauge, g_gauge_soul); }
 
 // 1打の点数(TJAPlayer3 と同じ計算順)。combo は加算後のコンボ数
 static int note_score(bool nice, bool big, int combo) {
@@ -743,7 +778,7 @@ static int note_score(bool nice, bool big, int combo) {
 	if (mode == 0) {
 		add = combo < 200 ? 1000 : 2000;
 		if (nice) add /= 2;
-		if (g_gogo) add = (int)(add * 1.2f);
+		if (g_score_gogo) add = (int)(add * 1.2f);
 	}
 	else {
 		int k;
@@ -752,7 +787,7 @@ static int note_score(bool nice, bool big, int combo) {
 		add = g_init + g_diff * k;
 		if (mode == 2) add = add / 10 * 10;
 		if (nice) add /= 2;
-		if (g_gogo) add = (int)(add * 1.2f);
+		if (g_score_gogo) add = (int)(add * 1.2f);
 		add = add / 10 * 10;
 	}
 	if (big) add *= 2;
@@ -949,14 +984,14 @@ static bool pending_hit_within(double t, double range) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		const Note& n = c.notes[i];
 		if (n.time > t + range) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch) || !is_hit_note(n.type)) continue;
-		if (n.time >= t - g_opt.judge_bad) return true;
+		if (n.state != NS_PENDING || !visible_item(n) || !is_hit_note(n.type)) continue;
+		if (n.time >= t - judge_window(g_opt.judge_bad)) return true;
 	}
 	return false;
 }
 
 static void timed_frame(double t) {
-	if (!sp_timed() || g_special_over) return;
+	if (!sp_timed() || play_over()) return;
 	if (!g_tm.started && t >= g_first_hit_time) g_tm.started = true;
 	tm_advance((long long)(t * 1000));
 	bool near = pending_hit_within(t, TM_NEAR / 1000.0), ahead = near || pending_hit_within(t, TM_AHEAD / 1000.0);
@@ -970,7 +1005,6 @@ static void timed_frame(double t) {
 static double g_dyn = 1.0;			// 今の倍率
 static double g_dyn_sec_t = -1e9;	// 今の区間の始まり(譜面の時刻)
 static int g_dyn_notes, g_dyn_perfect, g_dyn_bad;
-static double g_pr_speed = 1.0;		// れんしゅうの曲の速さ
 static bool g_pr = false;			// れんしゅう中
 static int g_pr_branch = -1;		// れんしゅうで固定している分岐(-1 = 自動)
 static bool g_ff = false;			// れんしゅうの位置合わせで、譜面を早送りしている
@@ -1056,6 +1090,7 @@ static void add_score(int knd) {
 
 	const int mode = g_chart.scoremode;
 	int add = 0, bonus = 0;
+	const GaugeInc& gi = g_gauge_inc[g_score_branch >= BRANCH_N && g_score_branch <= BRANCH_M ? g_score_branch : g_branch];	// 分岐していない所の音符は、今の分岐の増え方
 
 	switch (knd) {
 	case J_PERFECT:
@@ -1071,31 +1106,31 @@ static void add_score(int knd) {
 		if (g_combo > g_max_combo) g_max_combo = g_combo;
 		add = note_score(nice, knd == J_SPECIAL_PERFECT || knd == J_SPECIAL_NICE, g_combo);
 		if (mode == 2 && !g_opt.shinuchi && g_combo % 100 == 0) { add += 10000; bonus = 10000; }	// 100コンボ毎のボーナス(別の所に出す)
-		if (nice) { g_nice++; g_sec_nice++; g_gauge += g_gauge_nice; }
-		else { g_perfect++; g_sec_perfect++; g_gauge += g_gauge_perfect; }
+		if (nice) { g_nice++; g_sec_nice++; g_gauge += gi.nice; }
+		else { g_perfect++; g_sec_perfect++; g_gauge += gi.perfect; }
 		if (knd == J_SPECIAL_PERFECT) g_sec_perfect_big++;
 		if (knd == J_SPECIAL_NICE) g_sec_nice_big++;
 		break;
 	}
 	case J_BAD:
 	case J_THROUGH:
-		g_combo = 0; g_bad++; g_sec_bad++; g_gauge -= g_gauge_bad;
+		g_combo = 0; g_bad++; g_sec_bad++; g_gauge -= gi.bad;
 		g_don_miss = true;
 		if (g_score_big) g_sec_bad_big++;
 		g_score_big = false;
 		break;
 	case J_ROLL:		// 黄色連打: 旧配点 300 / 新配点 100
-		add = (mode == 2) ? (g_gogo ? 120 : 100) : (g_gogo ? 360 : 300);
+		add = (mode == 2) ? (g_score_gogo ? 120 : 100) : (g_score_gogo ? 360 : 300);
 		g_total_roll++; g_sec_roll++;
 		g_don_miss = false;	// 叩けたのでむっとした顔をやめる
 		break;
 	case J_BIG_ROLL:	// 大連打: 旧配点 360 / 新配点 200
-		add = (mode == 2) ? (g_gogo ? 240 : 200) : (g_gogo ? 432 : 360);
+		add = (mode == 2) ? (g_score_gogo ? 240 : 200) : (g_score_gogo ? 432 : 360);
 		g_total_roll++; g_sec_roll++; g_sec_roll_big++;
 		g_don_miss = false;
 		break;
 	case J_BALLOON:		// 風船は配点によらず 300。分岐の連打数には数えない(TJAPlayer3)
-		add = g_gogo ? 360 : 300;
+		add = g_score_gogo ? 360 : 300;
 		g_total_roll++;
 		g_sec_balloon++;
 		g_don_miss = false;	// 風船を叩いた時も
@@ -1103,11 +1138,14 @@ static void add_score(int knd) {
 		g_score_big = false;
 		break;
 	case J_BALLOON_BREAK:
-		add = g_gogo ? 6000 : 5000;
+		add = g_score_gogo ? 6000 : 5000;
+		g_total_roll++;		// 割った打も連打数に数える(TJAPlayer3・OpenTaiko と同じ)
 		g_sec_balloon++;
+		g_don_miss = false;
 		break;
 	case J_KUSU_BREAK:	// くす玉: 境目までに割れば 5000、過ぎたら 1000(太鼓さん次郎・OpenTaiko と同じ)
-		add = g_kusu_late ? (g_gogo ? 1200 : 1000) : (g_gogo ? 6000 : 5000);
+		add = g_kusu_late ? (g_score_gogo ? 1200 : 1000) : (g_score_gogo ? 6000 : 5000);
+		g_total_roll++;
 		g_sec_balloon++; g_sec_balloon_big++;
 		break;
 	}
@@ -1116,7 +1154,7 @@ static void add_score(int knd) {
 		if (knd == J_ROLL || knd == J_BIG_ROLL || knd == J_BALLOON || knd == J_BALLOON_BREAK || knd == J_KUSU_BREAK) add = 100;
 	}
 	if (g_gauge < 0) g_gauge = 0;
-	if (g_gauge > 20000) g_gauge = 20000;
+	if (g_gauge > g_gauge_soul) g_gauge = g_gauge_soul;	// 満タンより上にはたまらない(満タンの後でも、不可を出せばすぐ減る。TJAPlayer3・OpenTaiko と同じ)
 	g_score += add;
 	g_sec_score += add;
 	addpop_push(add - bonus, false);
@@ -1128,7 +1166,7 @@ static void add_score(int knd) {
 		case J_PERFECT: case J_SPECIAL_PERFECT: s.perfect++; s.combo++; break;
 		case J_NICE: case J_SPECIAL_NICE: s.nice++; s.combo++; break;
 		case J_BAD: case J_THROUGH: s.bad++; s.combo = 0; break;
-		case J_ROLL: case J_BIG_ROLL: case J_BALLOON: s.roll++; break;
+		case J_ROLL: case J_BIG_ROLL: case J_BALLOON: case J_BALLOON_BREAK: case J_KUSU_BREAK: s.roll++; break;
 		}
 		if (s.combo > s.max_combo) s.max_combo = s.combo;
 		s.score += add;
@@ -1211,14 +1249,16 @@ static void process_branches(double t) {
 	Chart& c = g_chart;
 	while (g_branch_ptr < c.branches.size() && c.branches[g_branch_ptr].judge_time <= t) {
 		const BranchPoint& bp = c.branches[g_branch_ptr++];
-		if (!visible_branch(bp.branch) || g_levelhold) continue;
+		if (!visible_item(bp) || g_levelhold) continue;
 		// れんしゅう: 分岐を固定している時はその分岐。位置合わせの早送り中は今の分岐のまま
 		int nb = (g_pr && g_pr_branch >= 0) ? g_pr_branch : g_ff ? g_branch : decide_branch(bp);
 		if (nb != g_branch) g_branch_shown = true;
 #ifdef TJA_AUTOSTART
 		if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "  -> %d\n", nb); fclose(f); }
 #endif
-		g_branch = nb;	// 連打数などは #SECTION でだけ 0 に戻る(OpenTaiko と同じ)
+		if (nb != g_branch) { g_branch_prev = g_branch; g_branch_t = bp.judge_time; }
+		set_branch(nb, bp.sec);	// 連打数などは #SECTION でだけ 0 に戻る(OpenTaiko と同じ)
+		if (bp.hold & (1 << nb)) g_levelhold = true;
 	}
 }
 
@@ -1227,7 +1267,14 @@ static void process_events(double t) {
 	Chart& c = g_chart;
 	while (g_event_ptr < c.events.size() && c.events[g_event_ptr].time <= t) {
 		const ChartEvent& e = c.events[g_event_ptr++];
-		if (!visible_branch(e.branch)) continue;
+		// 連打数で分岐する所は、分岐の始まりと同じ時刻に決まることがある。その分岐の中の命令より先に決める
+		if (e.branch != BRANCH_COMMON && g_branch_ptr < c.branches.size() && c.branches[g_branch_ptr].sec <= e.sec) process_branches(e.time);
+		if (e.type == EVENT_GOGO_START || e.type == EVENT_GOGO_END) {
+			for (int b = BRANCH_N; b <= BRANCH_M; b++) {
+				if (e.branch == BRANCH_COMMON || e.branch == b) { g_gogo_b[b] = e.type == EVENT_GOGO_START; g_gogo_bt[b] = e.time; }
+			}
+		}
+		if (!visible_item(e)) continue;
 		switch (e.type) {
 		case EVENT_GOGO_START: if (!g_gogo) g_gogo_t = e.time; g_gogo = true; break;
 		case EVENT_GOGO_END: if (g_gogo) g_gogo_t = e.time; g_gogo = false; break;
@@ -1240,10 +1287,30 @@ static void process_events(double t) {
 		case EVENT_MERGELANE: if (g_split_on) { g_split_on = false; g_split_t = e.time; } break;
 		case EVENT_DORON_ON: g_doron = true; break;
 		case EVENT_DORON_OFF: g_doron = false; break;
+		case EVENT_NEXTSONG: {	// 分岐は曲ごとに普通から始める(OpenTaiko の ftDanReSetBranches)
+			while (g_branch_ptr < c.branches.size() && c.branches[g_branch_ptr].sec <= e.sec) g_branch_ptr++;
+			g_levelhold = false;
+			reset_sec_counts();
+			set_branch(BRANCH_N, e.sec + 1);
+			g_branch_prev = BRANCH_N;	// 切り替わりの演出は出さない
+			g_branch_shown = !c.hidden_branch && e.song < SEG_MAX && g_seg_branch[e.song];	// 分岐の無い曲では分岐のレーンを出さない
+			if (g_gogo_b[BRANCH_N] != g_gogo) { g_gogo = g_gogo_b[BRANCH_N]; g_gogo_t = e.time; }
+			break;
+		}
 		}
 	}
 
 	process_branches(t);
+
+	// 別の分岐へ移った時、ゴーゴータイムは移った先の分岐の状態に合わせる
+	// (前の区間の #GOGOSTART が達人だけにあって、そのまま普通へ移った時など。OpenTaiko と同じ)
+	bool moved = false;
+	double moved_t = 0;
+	while (g_branch_play < c.branches.size() && c.branches[g_branch_play].start_time <= t) { moved = true; moved_t = c.branches[g_branch_play++].start_time; }
+	if (moved && g_branch_play < g_sec_branch.size()) {
+		const int b = g_sec_branch[g_branch_play];
+		if (g_gogo_b[b] != g_gogo) { g_gogo = g_gogo_b[b]; g_gogo_t = std::max(moved_t, g_gogo_bt[b]); }
+	}
 }
 
 // ---------------------------------------------------------------- 叩いたノーツが飛んでいく演出
@@ -1357,8 +1424,30 @@ static void draw_flyers(double t) {
 
 // ---------------------------------------------------------------- 判定
 
-// 段位道場: 叩いたノーツの曲の初項・公差を使う
+// 点を付ける前に、その音符の ゴーゴー・分岐 と、段位道場ではその曲の初項・公差を使うようにする
+#ifdef TJA_AUTOSTART	// 確認用: sdmc:/tja_dbg_hits.txt の「時刻(譜面の秒) 色(1 = ドン, 2 = カツ)」の通りに叩き、そのたびの集計を書き出す
+static std::vector<std::pair<double, int> > g_dbg_hits;
+static size_t g_dbg_hit_ptr = 0;
+static void dbg_hits_load() {
+	g_dbg_hits.clear();
+	g_dbg_hit_ptr = 0;
+	double t; int c;
+	if (FILE* f = fopen("sdmc:/tja_dbg_hits.txt", "r")) { while (fscanf(f, "%lf %d", &t, &c) == 2) g_dbg_hits.push_back({ t, c }); fclose(f); }
+	if (g_dbg_hits.empty()) return;
+	g_auto = false;
+	if (FILE* f = fopen("sdmc:/tja_hits.txt", "w")) fclose(f);
+}
+static void dbg_hits_log(double t, int c) {
+	if (FILE* f = fopen("sdmc:/tja_hits.txt", "a")) {
+		fprintf(f, "%.3f c%d P%d N%d B%d R%d S%d C%d A%d M%d br%d G%.1f gogo%d split%d jx%.0f hold%d seg%d\n", t, c, g_perfect, g_nice, g_bad, g_total_roll, g_score, g_combo, g_adlib_hit, g_mine_hit, g_branch, g_gauge, (int)g_gogo, (int)g_split_on, g_jx, (int)g_levelhold, g_dan_seg);
+		fclose(f);
+	}
+}
+#endif
+
 static void use_note_score(const Note& n) {
+	g_score_gogo = (n.flags & NF_GOGO) != 0;
+	g_score_branch = n.branch;
 	if (g_dan && n.seg < SEG_MAX) g_shin_cur = g_shin_add[n.seg];	// 真打
 	if (!g_dan || g_chart.scoremode == 0) return;
 	if (n.seg < g_chart.dan.size() && g_chart.dan[n.seg].scoreinit > 0) {
@@ -1371,7 +1460,7 @@ static void use_note_score(const Note& n) {
 	}
 }
 
-// アドリブ・爆弾を叩いた数(段位の条件。OpenTaiko と同じく導火線の爆発は数えない)
+// アドリブ・爆弾を叩いた数(段位の条件。OpenTaiko と同じく、導火線の爆発も爆弾に数える)
 static void count_free_hit(bool adlib) {
 	int& v = adlib ? g_adlib_hit : g_mine_hit;
 	v++;
@@ -1393,18 +1482,16 @@ static void bomb_explode(float x, float y) {
 	se_play(SOUND_BOMB);
 }
 
+static int judge_at(const Note& n, double t);
 static void judge_note(Note& n, double t) {
 
-	double dt = fabs(t - n.time);
 	use_note_score(n);
 	bool big = (n.type == NOTE_BIG_DON || n.type == NOTE_BIG_KATSU);
 	g_judge_face_big = big || n.type == NOTE_KADON;
 
 	n.state = NS_HIT;
-	// 0 = 良, 1 = 可, 2 = 不可。厳密: 可は不可に、無難: 可は良にする(OpenTaiko の Just / Safe)
-	int kind = dt <= g_opt.judge_perfect ? 0 : dt <= g_opt.judge_nice ? 1 : 2;
-	if (kind == 1 && spm(SPECIAL_JUST)) kind = 2;
-	if (kind == 1 && spm(SPECIAL_SAFE)) kind = 0;
+	int kind = judge_at(n, t);	// 0 = 良, 1 = 可, 2 = 不可
+	if (kind > 2) kind = 2;
 	timed_judge(kind, t - n.time, t);
 	dyn_judge(kind);
 	if (kind == 2) {
@@ -1437,7 +1524,7 @@ static void balloon_hit(Note& n) {
 			se_play(g_kusu_late ? SOUND_KUSU_SLOW : SOUND_KUSU_FAST);
 			g_kusu_fx = KUSU_FX_BREAK;
 			g_kusu_fx_t = g_now;
-			g_kusu_fx_gogo = g_gogo;
+			g_kusu_fx_gogo = g_score_gogo;
 			don_shot("kusudama_ok");
 			g_don_miss = false;
 		}
@@ -1466,6 +1553,7 @@ uint8_t DorK = 0;
 // 連打・風船を1打。処理したら true
 static bool roll_hit(Note& n, int color) {
 
+	use_note_score(n);
 	if (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) {
 		n.hits++;
 		add_score(n.type == NOTE_ROLL ? J_ROLL : J_BIG_ROLL);
@@ -1486,118 +1574,170 @@ static bool roll_hit(Note& n, int color) {
 	return false;
 }
 
-// 叩いた時の処理。color: 1=ドン 2=カツ
-// TJAPlayer3 と同じく、連打中なら連打に、そうでなければ同じ色の一番近いノーツを判定する(色違いは判定しない)
 #ifdef SYNC_LOG
 // 実機での音ズレ調査用の記録(make SYNCLOG=1)。曲を始めるたびに書き直す
 static FILE* g_sync_lf = NULL;
 static FILE* sync_log_fp() { return g_sync_lf; }
 #endif
 
-// タイト: 判定範囲に爆弾・アドリブがあれば、そちらを叩いたことにする
-static bool tight_free_near(double t) {
-	const Chart& c = g_chart;
-	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
-		const Note& n = c.notes[i];
-		if (n.time > t + g_opt.judge_bad) break;
-		if (n.state == NS_PENDING && visible_branch(n.branch) && is_free_note(n.type) && fabs(t - n.time) <= g_opt.judge_bad) return true;
-	}
-	return false;
+// 時刻 t に叩いた時の判定
+enum { HIT_PERFECT = 0, HIT_NICE, HIT_BAD, HIT_NONE };
+#define BALLOON_EARLY 0.017		// 風船・くす玉・時爆弾は、始まる少し前から叩ける(OpenTaiko と同じ 17 ミリ秒)
+static int judge_at(const Note& n, double t) {
+	if (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) return t >= n.time && t < n.end_time ? HIT_PERFECT : HIT_NONE;
+	if (is_balloon(n.type)) return t >= n.time - judge_window(BALLOON_EARLY) && t < n.end_time ? HIT_PERFECT : HIT_NONE;
+	const double dt = fabs(t - n.time);
+	if (dt > judge_window(g_opt.judge_bad)) return HIT_NONE;
+	int kind = dt <= judge_window(g_opt.judge_perfect) ? HIT_PERFECT : dt <= judge_window(g_opt.judge_nice) ? HIT_NICE : HIT_BAD;
+	if (is_free_note(n.type)) return kind == HIT_BAD ? HIT_NICE : kind;	// 爆弾・アドリブは、不可の幅まで叩いたことになる(OpenTaiko と同じ)
+	if (kind == HIT_NICE && spm(SPECIAL_JUST)) kind = HIT_BAD;		// 厳密: 可は不可に、無難: 可は良にする
+	if (kind == HIT_NICE && spm(SPECIAL_SAFE)) kind = HIT_PERFECT;
+	return kind;
 }
 
+// その色で叩けるか。カドン・爆弾・アドリブ・連打はどちらでも。風船はカツでも受け取る(数えないだけで、下の音符には行かない)
+static bool note_accepts(const Note& n, int color) {
+	if (n.type == NOTE_DON || n.type == NOTE_BIG_DON) return color == 1;
+	if (n.type == NOTE_KATSU || n.type == NOTE_BIG_KATSU) return color == 2;
+	return true;
+}
+
+// 時刻 t に叩いた時、どの音符を叩いたことにするか(OpenTaiko と同じ決め方)。無ければ NULL
+// ・過ぎた音符は、可以上で叩けるものの中でいちばん前のもの。無ければ不可の範囲でいちばん前のもの
+//   (見逃した音符がまだ不可の範囲に残っていても、次の音符をちゃんと叩けば、そちらの判定になる)
+// ・これから来る音符は、いちばん近いもの。過ぎた音符が不可で、これからの音符が可以上なら、これからの音符
+// ・連打は、譜面で先に書かれた音符が可以上で叩けるなら、そちらを先に
+static Note* pick_note(int color, double t, int* judge) {
+
+	Chart& c = g_chart;
+	const double bad = judge_window(g_opt.judge_bad);
+	Note *past = NULL, *past_ok = NULL, *past_roll = NULL, *roll = NULL, *future = NULL;
+	int past_j = HIT_NONE, ok_j = HIT_NONE, future_j = HIT_NONE;
+
+	size_t i = g_note_ptr;
+	for (; i < c.notes.size(); i++) {
+		Note& n = c.notes[i];
+		if (n.time > t) break;
+		if (n.dummy || n.state != NS_PENDING || !visible_item(n)) continue;
+		if (note_is_roll(n.type)) {
+			if (t >= n.end_time) continue;
+			if (roll == NULL) roll = &n;		// 続いている連打(ずっと前に始まったものも)
+			if (n.time >= t - bad && (past_roll == NULL || n.def < past_roll->def)) past_roll = &n;
+			continue;
+		}
+		int j;
+		if (&n == g_kadon) {	// カドンの 1 打目が入っていて、もう片方を待っている
+			if (color == g_kadon_color) continue;
+			j = HIT_PERFECT;
+		}
+		else {
+			j = judge_at(n, t);
+			if (j == HIT_NONE || !note_accepts(n, color)) continue;
+		}
+		if (is_free_note(n.type)) {		// 爆弾・アドリブより前の音符には行かない
+			past = &n; past_j = j;
+			past_ok = past_roll = NULL;
+			continue;
+		}
+		if (past == NULL) { past = &n; past_j = j; }
+		if (past_ok == NULL && j != HIT_BAD) { past_ok = &n; ok_j = j; }
+	}
+	for (; i < c.notes.size(); i++) {
+		Note& n = c.notes[i];
+		if (n.time > t + bad) break;
+		if (n.dummy || n.state != NS_PENDING || !visible_item(n)) continue;
+		if (&n == g_kadon && color == g_kadon_color) continue;	// カドンの 1 打目と同じ色では、もう片方を叩いたことにならない
+		const int j = judge_at(n, t);
+		if (j == HIT_NONE) {	// まだ始まっていない連打。その先の音符は叩けない(見た目のためだけの一瞬の連打は無いものとする)
+			if (n.end_time - n.time < g_speed / 60.0) continue;
+			break;
+		}
+		if (!note_accepts(n, color)) continue;
+		future = &n; future_j = j;
+		break;
+	}
+
+	const bool had_ok = past_ok != NULL;
+	if (had_ok) { past = past_ok; past_j = ok_j; }
+	if (past_roll != NULL && (past == NULL || !had_ok || past_roll->def < past->def)) { past = past_roll; past_j = HIT_PERFECT; }
+
+	Note* hit;
+	if (past == NULL || future == NULL) hit = future != NULL ? future : past;
+	else if (note_is_roll(past->type) && future->time <= past->end_time && future->def < past->def) hit = future;
+	else if (past_j == HIT_BAD || future_j == HIT_BAD) hit = future_j != HIT_BAD ? future : past;
+	else if (note_is_roll(future->type) && future->def < past->def) hit = future;
+	else if (is_free_note(past->type) && fabs(future->time - t) < fabs(past->time - t)) hit = future;
+	else hit = past;
+
+	// 続いている連打: 叩く音符が無いか、過ぎた音符が不可にしかならないか、連打の方が先に書かれていれば連打
+	if (roll != NULL && (hit == NULL || (hit == past && past_j == HIT_BAD) || roll->def < hit->def)) hit = roll;
+	*judge = hit == NULL ? HIT_NONE : hit == future ? future_j : hit == past ? past_j : HIT_PERFECT;
+	return hit;
+}
+
+// 叩いた時の処理。color: 1=ドン 2=カツ
 static void on_hit(int color, double t) {
 
 	lane_flash(color);
-	Chart& c = g_chart;
-	const double bad = g_opt.judge_bad;
-
-	// 連打・風船
-	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
-		Note& n = c.notes[i];
-		if (n.time > t) break;
-		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
-		if (roll_hit(n, color)) return;
-	}
-
-	// カドンの 2 打目
-	if (g_kadon && color != g_kadon_color && t - g_kadon_t < KADON_WAIT) {
-		Note& n = *g_kadon;
-		g_kadon = NULL;
-		judge_note(n, g_kadon_t);
-		return;
-	}
-
-	// 判定範囲内の同じ色のノーツ: 過去側で一番早いもの。それが「不可」の範囲で、未来側に「可」以上があれば未来側
-	Note* past = NULL;
-	Note* future = NULL;
-	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
-		Note& n = c.notes[i];
-		if (n.time > t + bad) break;
-		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || !is_hit_note(n.type)) continue;
-		bool don = (n.type == NOTE_DON || n.type == NOTE_BIG_DON);
-		if (n.type != NOTE_KADON && don != (color == 1)) continue;	// カドンはどちらの色からでも叩き始められる
-		if (&n == g_kadon) continue;	// もう片方を待っている(同じ色では叩けない)
-		if (fabs(t - n.time) > bad) continue;
-		if (n.time <= t) { if (past == NULL) past = &n; }
-		else { future = &n; break; }
-	}
-	Note* target = past;
-	if (past == NULL) target = future;
-	else if (future != NULL && fabs(t - past->time) > g_opt.judge_nice && fabs(t - future->time) <= g_opt.judge_nice) target = future;
+	int kind;
+	Note* n = pick_note(color, t, &kind);
 #ifdef SYNC_LOG
 	// H 音符の時刻 叩いた時刻のずれ(+ は遅い)
-	if (target && sync_log_fp()) fprintf(sync_log_fp(), "H %.4f %+.4f\n", target->time, t - target->time);
+	if (n && is_hit_note(n->type) && sync_log_fp()) fprintf(sync_log_fp(), "H %.4f %+.4f\n", n->time, t - n->time);
 #endif
-	if (target && target->type == NOTE_KADON && fabs(t - target->time) <= g_opt.judge_nice) {	// 不可の範囲なら待たずに不可
-		g_kadon = target;
+	if (n == NULL || (color == 2 && is_balloon(n->type))) {
+		if (spm(SPECIAL_TIGHT)) {	// タイト: 叩く音符の無い所を叩くと不可(OpenTaiko と同じ)
+			g_score_big = false;
+			g_judge_face_big = false;
+			g_score_branch = BRANCH_COMMON;
+			add_score(J_BAD);
+			show_judge(J_BAD);
+		}
+		return;
+	}
+	if (note_is_roll(n->type)) { roll_hit(*n, color); return; }
+	if (n == g_kadon) {		// カドンの 2 打目。判定は 1 打目の時刻で決める
+		g_kadon = NULL;
+		judge_note(*n, g_kadon_t);
+		return;
+	}
+	if (n->type == NOTE_KADON && kind != HIT_BAD) {	// 不可の範囲なら待たずに不可
+		g_kadon = n;
 		g_kadon_t = t;
 		g_kadon_color = color;
 		return;
 	}
-	if (target) { judge_note(*target, t); return; }
-	if (spm(SPECIAL_TIGHT) && !tight_free_near(t)) {	// タイト: 音符の無い所を叩くと不可(OpenTaiko と同じ)
-		g_score_big = false;
-		g_judge_face_big = false;
-		add_score(J_BAD);
-		show_judge(J_BAD);
-		return;
+	if (n->type == NOTE_BOMB) {
+		n->state = NS_HIT;
+		count_free_hit(false);
+		bomb_explode(g_jx, g_jy);
+		dyn_apply(-0.05);
 	}
-
-	// 叩く音符が無ければ、近くの爆弾・アドリブ(どちらの色でも)
-	Note* fr = NULL;
-	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
-		Note& n = c.notes[i];
-		if (n.time > t + bad) break;
-		if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || !is_free_note(n.type)) continue;
-		if (fabs(t - n.time) > bad) continue;
-		if (fr == NULL || fabs(t - n.time) < fabs(t - fr->time)) fr = &n;
-	}
-	if (fr == NULL) return;
-	fr->state = NS_HIT;
-	if (fr->type == NOTE_BOMB) { count_free_hit(false); bomb_explode(g_jx, g_jy); dyn_apply(-0.05); }
-	else if (fabs(t - fr->time) <= g_opt.judge_nice) {
+	else if (n->type == NOTE_ADLIB) {
+		n->state = NS_HIT;
 		count_free_hit(true);
 		dyn_apply(+0.01);
 		g_text_judge = TJ_ADLIB;
 		g_text_judge_t = g_now;
 		spawn_flyer(color == 2, false);
 	}
+	else judge_note(*n, t);
 }
 
 static void skip_done(double t);
 static void update_notes(double t, int don, int katsu) {
 
-	if (g_special_over) return;	// かんぺき: 不可を出した後は判定しない
+	if (play_over()) return;
 	Chart& c = g_chart;
-	const double bad = g_opt.judge_bad;
+	const double bad = judge_window(g_opt.judge_bad);
 
-	if (g_kadon && t - g_kadon_t >= KADON_WAIT) g_kadon = NULL;	// 片方だけでは叩いたことにならない(範囲内なら叩き直せる)
+	if (g_kadon && t - g_kadon_t >= judge_window(KADON_WAIT)) g_kadon = NULL;	// 片方だけでは叩いたことにならない(範囲内なら叩き直せる)
 
 	// 見逃し・連打終了
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		Note& n = c.notes[i];
 		if (n.time > t) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch)) continue;
+		if (n.dummy || n.state != NS_PENDING || !visible_item(n)) continue;
 		if (is_free_note(n.type)) {
 			// オートはアドリブだけ叩く。爆弾は避ける
 			if (g_auto && n.type == NOTE_ADLIB) {
@@ -1616,6 +1756,7 @@ static void update_notes(double t, int don, int katsu) {
 				if (t - n.time > bad) {
 					g_dbg_bad_done = true;
 					n.state = NS_MISSED;
+					use_note_score(n);
 					add_score(J_THROUGH);
 					if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "DBGMISS t=%.3f note=%.3f\n", t, n.time); fclose(f); }
 				}
@@ -1640,19 +1781,20 @@ static void update_notes(double t, int don, int katsu) {
 				g_score_big = (n.type == NOTE_BIG_DON || n.type == NOTE_BIG_KATSU);
 				timed_judge(3, 0, n.time + bad);
 				dyn_apply(-0.05);
+				use_note_score(n);
 				if (!n.dummy) add_score(J_THROUGH);
 			}
 		}
 		else if (t >= n.end_time) {
 			// オート連打は終わりちょうどの 1 打も叩く(OpenTaiko と同じ。1 秒の連打なら 16 打)
-			if (!n.dummy && g_auto && (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) && visible_branch(n.branch)
-				&& n.hits > 0 && n.time + AUTO_ROLL_INTERVAL * n.hits <= n.end_time + 1e-6) {
+			if (!n.dummy && g_auto && (n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL) && visible_item(n)
+				&& n.hits > 0 && n.time + judge_window(AUTO_ROLL_INTERVAL) * n.hits <= n.end_time + 1e-6) {
 				se_play(SOUND_DON);
 				roll_hit(n, 1);
 			}
 			// オートで、1 コマより短い風船・時爆弾は割る(OpenTaiko も 1/192 小節などの短い時爆弾は割り切る。
 			// 叩ける間が無いまま過ぎるので、残りをここでまとめて叩く)
-			if (!n.dummy && g_auto && is_balloon(n.type) && visible_branch(n.branch) && n.end_time - n.time < 1.0 / 60.0) {
+			if (!n.dummy && g_auto && is_balloon(n.type) && visible_item(n) && n.end_time - n.time < g_speed / 60.0) {
 				se_play(SOUND_DON);
 				lane_flash(1);
 				while (n.state == NS_PENDING && n.hits < n.balloon_need) roll_hit(n, 1);
@@ -1661,8 +1803,8 @@ static void update_notes(double t, int don, int katsu) {
 			n.state = NS_DONE;
 			if (is_balloon(n.type)) g_cur_balloon = 0;
 			if (!n.dummy && n.type == NOTE_KUSUDAMA) { g_kusu_fx = KUSU_FX_MISS; g_kusu_fx_t = t; se_play(SOUND_KUSU_BAD); don_shot("kusudama_ng"); g_don_miss = false; }
-			if (!n.dummy && (n.type == NOTE_DENDEN || (n.type == NOTE_BALLOON && visible_branch(n.branch) && n.hits > 0))) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない(原作)
-			if (!n.dummy && n.type == NOTE_FUSE) bomb_explode(g_jx, g_jy);	// 割れずに終わった導火線連打は爆発
+			if (!n.dummy && (n.type == NOTE_DENDEN || n.type == NOTE_BALLOON) && visible_item(n) && n.hits > 0) don_shot("balloon_ng");	// 1 回も叩いていなければ何もしない
+			if (!n.dummy && n.type == NOTE_FUSE) { count_free_hit(false); bomb_explode(g_jx, g_jy); }	// 割れずに終わった導火線連打は爆発(爆弾を叩いたのと同じに数える)
 		}
 	}
 
@@ -1671,7 +1813,7 @@ static void update_notes(double t, int don, int katsu) {
 		for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 			Note& n = c.notes[i];
 			if (n.time > t) break;
-			if (n.dummy || n.state != NS_PENDING || !visible_branch(n.branch) || is_hit_note(n.type) || t >= n.end_time) continue;
+			if (n.dummy || n.state != NS_PENDING || !visible_item(n) || is_hit_note(n.type) || t >= n.end_time) continue;
 			double next;
 			if (is_balloon(n.type)) {
 				// OpenTaiko と同じ: 1秒30打まで。余裕があれば、終わりにちょうど割れるように間を空ける
@@ -1679,22 +1821,24 @@ static void update_notes(double t, int don, int katsu) {
 				static double last_hit = 0;
 				if (n.hits == 0 || last_note != &n) { last_note = &n; last_hit = n.time; }
 				int remain = n.balloon_need - n.hits;
-				double iv = AUTO_BALLOON_INTERVAL;
-				double room = n.end_time - 3.0 / 60.0 - last_hit;	// 最後の 1 打は終わりの 3 コマ前までに(終わりちょうどでは叩けない。1 コマ前だと、少し遅れただけで間に合わない)
+				double iv = judge_window(AUTO_BALLOON_INTERVAL);
+				const double margin = 3.0 / 60.0 * g_speed;
+				double room = n.end_time - margin - last_hit;	// 最後の 1 打は終わりの 3 コマ前までに(終わりちょうどでは叩けない。1 コマ前だと、少し遅れただけで間に合わない)
 				if (n.type == NOTE_KUSUDAMA && n.border >= 0)	// くす玉は境目までに割る(過ぎると加点が 1000/1200 に減る)
-					room = std::min(room, n.time + n.border - 3.0 / 60.0 - last_hit);
+					room = std::min(room, n.time + n.border - margin - last_hit);
 				if (remain > 0 && room / remain > iv) iv = room / remain;
 				next = n.hits == 0 ? n.time : last_hit + iv;
 				if (t >= next) last_hit = next;
 			}
-			else next = n.time + AUTO_ROLL_INTERVAL * n.hits;
+			else next = n.time + judge_window(AUTO_ROLL_INTERVAL) * n.hits;
 			if (t >= next || (n.hits == 0 && t >= n.time)) {
-				lane_flash(1);
 				if (n.type == NOTE_DENDEN) {
+					lane_flash((DorK != 2) ? 1 : 2);
 					se_play((DorK != 2) ? SOUND_DON : SOUND_KATSU);
 					roll_hit(n, (DorK != 2) ? 1 : 2);
 				}
 				else {
+					lane_flash(1);
 					se_play(SOUND_DON);
 					roll_hit(n, 1);
 				}
@@ -1722,7 +1866,7 @@ static void skip_done(double t) {
 	while (g_note_ptr < c.notes.size()) {
 		const Note& n = c.notes[g_note_ptr];
 		double end = n.end_time > n.time ? n.end_time : n.time;
-		if (end < t - 2.0 && (n.state != NS_PENDING || !visible_branch(n.branch))) g_note_ptr++;
+		if (end < t - 2.0 && (n.state != NS_PENDING || !visible_item(n))) g_note_ptr++;
 		else break;
 	}
 	while (g_bar_ptr < c.bars.size() && c.bars[g_bar_ptr].time < t - 2.0) {
@@ -1763,8 +1907,7 @@ static int exam_value(int type, int seg) {
 	switch (type) {
 	case EXAM_GAUGE: {
 		if (g_gauge_soul <= 0) return 0;
-		int v = gauge_step(g_gauge) * 100 / g_gauge_soul;
-		return v > 100 ? 100 : v;
+		return (int)(g_gauge * 100 / g_gauge_soul + 1e-6);
 	}
 	case EXAM_PERFECT: return g_perfect;
 	case EXAM_GOOD: return g_nice;
@@ -1780,8 +1923,8 @@ static int exam_value(int type, int seg) {
 	return 0;
 }
 
-// 合格条件の今の状態(TJAPlayer3 の Dan_C / Dan_Cert と同じ決め方)。ended: 譜面が終わった
-static void update_exams(bool ended) {
+// 合格条件の今の状態(TJAPlayer3 の Dan_C / Dan_Cert と同じ決め方)。ended: 譜面が終わった。song_ended: 今の曲が終わった
+static void update_exams(bool ended, bool song_ended = false) {
 
 	const std::vector<DanExam>& ex = g_chart.exams;
 	for (size_t i = 0; i < ex.size() && i < EXAM_MAX; i++) {
@@ -1789,13 +1932,17 @@ static void update_exams(bool ended) {
 		ExamState& s = g_exam[i];
 		int seg = e.seg < SEG_MAX ? e.seg : -1;
 		if (seg >= 0 && g_dan_seg < seg && !ended) continue;	// まだ始まっていない曲の条件
+		if (seg >= 0 && g_dan_seg > seg) continue;		// 終わった曲の条件は、その曲の終わりに決めてある(魂ゲージは次の曲でも動くので、見直さない)
 		int remain, combo;
 		bool ended_k = ended;
+		// 分岐のある譜面は、残りの音符の数が通る分岐で変わる。途中では決めつけず、終わってから判定する
+		bool vary = g_chart.has_branch;
 		if (seg >= 0) {
 			const SegStat& ss = g_segst[seg];
 			remain = ss.total - (ss.perfect + ss.nice + ss.bad);
 			combo = ss.combo;
-			if (g_dan_seg > seg) ended_k = true;	// その曲は終わった
+			if (song_ended) ended_k = true;
+			vary = g_seg_branch[seg];
 		}
 		else {
 			remain = g_dan_total - (g_perfect + g_nice + g_bad);
@@ -1805,20 +1952,21 @@ static void update_exams(bool ended) {
 		if (e.less) {
 			s.red = s.value < e.red;
 			s.gold = s.value < e.gold;
-			if (!s.red) s.reached = true;
+			// 魂ゲージと精度は上がったり下がったりするので、終わってから決める。ほかは増えるだけなので、越えた時に決まる
+			if (!s.red && (ended_k || (e.type != EXAM_GAUGE && e.type != EXAM_ACCURACY))) s.reached = true;
 			continue;
 		}
 		s.red = s.value >= e.red;
 		s.gold = s.value >= e.gold;
 		switch (e.type) {
 		case EXAM_PERFECT: case EXAM_GOOD: case EXAM_BAD:
-			if (remain < e.red - s.value) s.reached = true;
+			if ((!vary && remain < e.red - s.value) || (ended_k && !s.red)) s.reached = true;
 			break;
 		case EXAM_COMBO:
-			if (remain + combo < e.red && s.value < e.red) s.reached = true;
+			if (((!vary && remain + combo < e.red) || ended_k) && s.value < e.red) s.reached = true;
 			break;
 		case EXAM_GAUGE: case EXAM_SCORE:
-			if ((remain <= 0 || ended_k) && !s.red) s.reached = true;
+			if (((!vary && remain <= 0) || ended_k) && !s.red) s.reached = true;
 			break;
 		default:
 			if (ended_k && !s.red) s.reached = true;
@@ -1836,7 +1984,7 @@ static bool exams_reached() {
 static int dan_status() {
 	if (g_dan_failed) return 0;
 	const std::vector<DanExam>& ex = g_chart.exams;
-	if (ex.empty()) return (g_gauge_soul > 0 && gauge_step(g_gauge) >= g_gauge_norma) ? 1 : 0;
+	if (ex.empty()) return gauge_cleared() ? 1 : 0;
 	int st = 2;
 	for (size_t i = 0; i < ex.size() && i < EXAM_MAX; i++) {
 		if (!g_exam[i].red || g_exam[i].reached) return 0;
@@ -1845,26 +1993,44 @@ static int dan_status() {
 	return st;
 }
 
+// 段位道場の k 曲目の音量(1.0 = 100%)
+static float dan_songvol(int k) {
+	const int v = k >= 0 && k < (int)g_chart.dan.size() ? g_chart.dan[k].songvol : -1;
+	return (v >= 0 ? v : g_chart.songvol) / 100.0f;
+}
+
 // 段位道場の k 曲目の音源を開く
 static void dan_open_song(int k) {
 	music_close();
 	g_dan_seg = k;
 	g_music_base = g_chart.dan[k].start_time;
 	if (audio_available() && !g_chart.dan[k].wave.empty())
-		music_open(path_join(g_song_dir, g_chart.dan[k].wave), g_opt.buffer_size, g_chart.songvol / 100.0f);
+		music_open(path_join(g_song_dir, g_chart.dan[k].wave), g_opt.buffer_size, dan_songvol(k));
+}
+
+// 今の曲の音符が、すべて判定されたか
+static bool dan_song_judged() {
+	for (size_t i = g_note_ptr; i < g_chart.notes.size() && g_chart.notes[i].seg <= g_dan_seg; i++) {
+		const Note& n = g_chart.notes[i];
+		if (n.state == NS_PENDING && visible_item(n)) return false;
+	}
+	return true;
 }
 
 // 次の曲の幕が下りたら、今の曲を小さくしてから次の曲の音源に替える
 static void dan_update_audio(double t) {
 
-	if (!g_dan || g_dan_seg + 1 >= (int)g_chart.dan.size()) return;
+	if (!g_dan || g_dan_failed || g_dan_seg + 1 >= (int)g_chart.dan.size()) return;
 	const DanSong& nx = g_chart.dan[g_dan_seg + 1];
 	if (t < nx.curtain_time) return;
 	const double FADE = 1.0;
-	if (g_dan_fade < 0) {
-		g_dan_fade = t;
-		// TJAPlayer3 と同じく、次の曲に入る時点で合格できないことが決まっていれば終わる
-		update_exams(false);
+	if (g_dan_fade < 0) { g_dan_fade = t; g_dan_checked = false; }
+	double f = (t - g_dan_fade) / FADE;
+	// TJAPlayer3 と同じく、次の曲に入る時点で合格できないことが決まっていれば終わる。今の曲だけの条件もここで決まる
+	// (最後の音符がまだ叩ける間は、その判定を待つ)
+	if (!g_dan_checked && (f >= 1.0 || dan_song_judged())) {
+		g_dan_checked = true;
+		update_exams(false, true);
 		if (exams_reached()) {
 			g_dan_failed = true;
 			se_play(SOUND_FAILED);
@@ -1873,9 +2039,8 @@ static void dan_update_audio(double t) {
 			return;
 		}
 	}
-	double f = (t - g_dan_fade) / FADE;
 	if (f < 1.0) {
-		if (music_is_open()) music_set_volume((float)(g_chart.songvol / 100.0 * (1.0 - f)));
+		if (music_is_open()) music_set_volume((float)(dan_songvol(g_dan_seg) * (1.0 - f)));
 		return;
 	}
 	g_dan_fade = -1;
@@ -2061,8 +2226,12 @@ static void reset_state() {
 	g_bar_linger.clear();
 	g_bar_beat_past.clear();
 	g_beat_back = false;
-	for (size_t i = 0; i < g_chart.tempo.size(); i++) if (g_chart.tempo[i].bpm < 0) { g_beat_back = true; break; }
-	g_branch = BRANCH_N;
+	for (const TempoPoint& p : g_chart.tempo) if (p.bpm < 0 || p.hs_re < 0 || p.hs_im != 0) { g_beat_back = true; break; }
+	set_branch(BRANCH_N, 0);
+	g_branch_prev = BRANCH_N;
+	g_branch_t = -1e9;
+	g_branch_play = 0;
+	for (int i = 0; i < 4; i++) { g_gogo_b[i] = false; g_gogo_bt[i] = -1e9; }
 	g_levelhold = false;
 	g_gogo = false;
 	g_gogo_t = -1e9;
@@ -2103,17 +2272,18 @@ static void reset_state() {
 	g_tempo_ptr = 0;
 	g_anim_reset_t = 0;
 	g_anim_bar_reset = false;
+	g_tempo_cur = TempoPoint();
 	g_tempo_cur.time = 0;
 	g_tempo_cur.beat = 0;
 	g_tempo_cur.bpm = c.bpm > 0 ? c.bpm : 120;
 	g_tempo_cur.branch = BRANCH_COMMON;
 	if (!c.tempo.empty()) g_tempo_cur = c.tempo[0];
-	g_beat_now = 0;
+	g_beat_now = g_vbeat = g_vbeat_i = 0;
 	g_lyric_ptr = 0;
 	g_lyric_idx = -1;
-	g_branch_shown = !c.hidden_branch;
+	g_branch_shown = !c.hidden_branch && (c.dan.empty() || g_seg_branch[0]);
 	g_dan_fade = -1;
-	g_dan_failed = false;
+	g_dan_checked = g_dan_failed = false;
 	for (int i = 0; i < EXAM_MAX; i++) { g_exam[i].value = 0; g_exam[i].red = g_exam[i].gold = g_exam[i].reached = false; }
 	for (int i = 0; i < SEG_MAX; i++) {
 		int tot = g_segst[i].total;
@@ -2143,11 +2313,11 @@ static void reset_state() {
 	dyn_reset();
 	apply_speed();
 
-	if (g_pr && g_pr_branch >= 0) { g_branch = g_pr_branch; g_branch_shown = true; }	// れんしゅうで分岐を固定している
+	if (g_pr && g_pr_branch >= 0) { set_branch(g_pr_branch, 0); g_branch_shown = true; }	// れんしゅうで分岐を固定している
 
 	double start = chart_start_time();
-	g_suspended = false;
 	g_paused = false;
+	g_suspended = false;
 	clock_set(start);
 	g_now = start;
 }
@@ -2182,7 +2352,7 @@ static void pr_reposition(double tdisp, double thide) {
 	bool keep_auto = g_auto;
 	reset_state();
 	g_auto = keep_auto;
-	g_branch = g_pr_branch >= 0 ? g_pr_branch : keep_branch;
+	set_branch(g_pr_branch >= 0 ? g_pr_branch : keep_branch, 0);
 	if (g_branch != BRANCH_N) g_branch_shown = true;
 	music_close();
 	g_music_base = 0;
@@ -2210,7 +2380,7 @@ bool game_is_practice() { return g_loaded && g_pr; }
 // 確認用(make PRTEST=1): 1/60 秒ずつ進めた状態と、小節へ飛んだ状態が、すべての小節の頭で同じになるか
 struct PrState { float jx, jy; int br, gogo, split, doron, lyric; double bpm, beat; size_t bar_ptr; };
 static PrState pr_state() {
-	PrState s = { g_jx, g_jy, g_branch, (int)g_gogo, (int)g_split_on, (int)g_doron, g_lyric_idx, g_tempo_cur.bpm, g_beat_now, g_bar_ptr };
+	PrState s = { g_jx, g_jy, g_branch, (int)g_gogo, (int)g_split_on, (int)g_doron, g_lyric_idx, g_tempo_cur.bpm, g_vbeat, g_bar_ptr };
 	return s;
 }
 static void pr_selftest_one(int branch);
@@ -2272,7 +2442,7 @@ static void pr_log_state(const char* tag, int m, double t) {
 	for (size_t i = g_note_ptr; i < g_chart.notes.size(); i++) {
 		const Note& n = g_chart.notes[i];
 		if (n.time > t + 3) break;
-		if (n.state == NS_PENDING && visible_branch(n.branch) && n.time >= t - 0.001) vis++;
+		if (n.state == NS_PENDING && visible_item(n) && n.time >= t - 0.001) vis++;
 	}
 	if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) {
 		fprintf(f, "%s m=%d t=%.3f jx=%.1f jy=%.1f br=%d gogo=%d bpm=%.3f beat=%.3f split=%d doron=%d lyric=%d pend3s=%d\n", tag, m, t, g_jx, g_jy, g_branch, (int)g_gogo,
@@ -2526,7 +2696,14 @@ int game_load(const SongEntry& song, int course) {
 			}
 		}
 		g_dan_total = 0;
-		for (int i = 0; i < SEG_MAX; i++) g_segst[i].total = 0;
+		for (int i = 0; i < SEG_MAX; i++) { g_segst[i].total = 0; g_seg_branch[i] = false; }
+		std::vector<ChartEvent> next;	// #NEXTSONG。その前に #BRANCHSTART がいくつあったかを持っている
+		for (const ChartEvent& e : g_chart.events) if (e.type == EVENT_NEXTSONG && e.song < SEG_MAX) next.push_back(e);
+		for (const BranchPoint& b : g_chart.branches) {
+			int k = 0;		// この分岐のある曲
+			for (const ChartEvent& e : next) if (e.sec < b.sec && e.song > k) k = e.song;
+			g_seg_branch[k] = true;
+		}
 		for (size_t i = 0; i < g_chart.notes.size(); i++) {
 			const Note& n = g_chart.notes[i];
 			if (is_hit_note(n.type) && (n.branch == BRANCH_COMMON || n.branch == BRANCH_N)) {
@@ -2545,6 +2722,9 @@ int game_load(const SongEntry& song, int course) {
 		}
 	}
 
+#ifdef TJA_AUTOSTART
+	dbg_hits_load();
+#endif
 	calc_base_score();
 	calc_view_ahead();
 	se_set_volume(g_chart.sevol / 100.0f);
@@ -2555,6 +2735,7 @@ int game_load(const SongEntry& song, int course) {
 
 static void draw_lane_base();
 static void draw_gogo_lane(float cx, float cy);
+static void draw_sprite_rect(int id, float x0, float y0, float x1, float y1, float alpha);
 static void draw_gauge_at(float x0, float width, float soul_x, double value, int norma_value, int soul_value);
 static void draw_emblem(int course);
 static void draw_info_panel_ex(const std::string& title, const std::string& subtitle, int course, int level, int level_icon,
@@ -2831,7 +3012,7 @@ double game_anim_time() {
 static void start_endfx(double t) {
 	GameResult r;
 	game_get_result(&r);
-	g_endfx_kind = !r.cleared ? ENDFX_FAILED : g_bad == 0 ? (g_nice == 0 ? ENDFX_DONDAFULL : ENDFX_FULLCOMBO) : ENDFX_CLEAR;
+	g_endfx_kind = !r.cleared ? ENDFX_FAILED : r.bad == 0 && r.mine == 0 ? (r.nice == 0 ? ENDFX_DONDAFULL : ENDFX_FULLCOMBO) : ENDFX_CLEAR;
 #ifdef TJA_AUTOSTART
 	if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "ENDFX kind=%d t=%.3f last=%.3f finish=%.3f wall=%.3f\n", g_endfx_kind, t, g_chart.last_time, g_finish_time, sys_time()); fclose(f); }
 #endif
@@ -2890,14 +3071,18 @@ void game_get_result(GameResult* r) {
 	r->perfect = g_perfect;
 	r->nice = g_nice;
 	r->bad = g_bad;
+	r->mine = g_mine_hit;
 	r->roll = g_total_roll;
 	r->max_combo = g_max_combo;
 #ifdef TJA_AUTOSTART
 	static double s_logged = -1;
 	if (s_logged != g_gauge && (s_logged = g_gauge, true))
-	if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "RESULT gauge=%g perfect=%d nice=%d bad=%d\n", g_gauge, g_perfect, g_nice, g_bad); fclose(f); }
+	if (FILE* f = fopen("sdmc:/tja_debug.txt", "a")) { fprintf(f, "RESULT gauge=%g perfect=%d nice=%d bad=%d roll=%d score=%d max_combo=%d adlib=%d mine=%d\n", g_gauge, g_perfect, g_nice, g_bad, g_total_roll, g_score, g_max_combo, g_adlib_hit, g_mine_hit);
+		if (g_dan) for (size_t i = 0; i < g_chart.exams.size() && i < EXAM_MAX; i++) fprintf(f, "EXAM type=%d seg=%d value=%d red=%d gold=%d reached=%d\n", g_chart.exams[i].type, g_chart.exams[i].seg, g_exam[i].value, (int)g_exam[i].red, (int)g_exam[i].gold, (int)g_exam[i].reached);
+		fclose(f);
+	}
 #endif
-	r->cleared = g_special_over ? false : g_dan ? dan_status() >= 1 : g_tower ? (!g_tower_over && g_life > 0) : (g_gauge_soul > 0 && gauge_step(g_gauge) >= g_gauge_norma);
+	r->cleared = g_special_over ? false : g_dan ? dan_status() >= 1 : g_tower ? (!g_tower_over && g_life > 0) : gauge_cleared();
 }
 
 // ---------------------------------------------------------------- 描画
@@ -2937,14 +3122,13 @@ static void draw_gauge_at(float x0, float width, float soul_x, double value, int
 	if (soul_value <= 0) return;
 	// 50 マス(2%)単位で増減させ、目盛りとたまった分の端をそろえる
 	const int SEGS = 50;
-	int step = gauge_step(value);
 	int nseg = (int)lround((double)norma_value * SEGS / soul_value);	// ノルマも目盛りの上に置く
 	if (nseg < 1) nseg = 1;
 	if (nseg > SEGS) nseg = SEGS;
-	int seg = step >= soul_value ? SEGS : (int)((double)step * SEGS / soul_value);
+	int seg = gauge_reach(value, soul_value) ? SEGS : (int)(value * SEGS / soul_value);
 	// 端数で目盛りがずれても、クリアしているかどうか(ノルマ以上か)と見た目を合わせる
-	if (step >= norma_value && seg < nseg) seg = nseg;
-	if (step < norma_value && seg >= nseg) seg = nseg - 1;
+	if (gauge_reach(value, norma_value)) seg = std::max(seg, nseg);
+	else seg = std::min(seg, nseg - 1);
 	double gauge = (double)seg / SEGS;
 	const float y = 70, h = 12;
 	float nx = x0 + width * nseg / SEGS;
@@ -3191,7 +3375,7 @@ static void draw_floor_counter() {
 // 背景(上画面全体)。ゴーゴータイムは暖色に光らせる
 static void draw_stage_bg(double t) {
 
-	bgskin_state(g_gauge_soul > 0 && gauge_step(g_gauge) >= g_gauge_norma, g_gogo);
+	bgskin_state(gauge_cleared(), g_gogo);
 
 	if (g_tower && !bgimage_ready()) draw_tower_bg(t);
 	else draw_back_picture(true);
@@ -3396,8 +3580,9 @@ static void draw_lives(double t) {
 	}
 }
 
-// 段位道場: 今の曲(幕が下りたら次の曲)
+// 段位道場: 今の曲(幕が下りたら次の曲。途中で終わったら、終わった曲のまま)
 static int dan_song_at(double t) {
+	if (g_dan_failed && g_dan_seg >= 0) return g_dan_seg;
 	int k = 0;
 	for (size_t i = 0; i < g_chart.dan.size(); i++) if (t >= g_chart.dan[i].curtain_time) k = (int)i;
 	return k;
@@ -3490,6 +3675,7 @@ static void draw_dan_panel(double t) {
 // 段位道場: 幕が下りている間(次の曲の前)に曲名を出す
 static void draw_dan_curtain(double t) {
 
+	if (g_dan_failed) return;	// 次の曲へは進まない
 	for (size_t i = 0; i < g_chart.dan.size(); i++) {
 		const DanSong& d = g_chart.dan[i];
 		if (t < d.curtain_time || t >= d.start_time - 0.3) continue;
@@ -3525,29 +3711,86 @@ static void draw_info_panel(double t) {
 		g_perfect, g_nice, g_bad, g_total_roll, g_chart.designer.empty() ? g_chart.maker : g_chart.designer);
 }
 
+// ---- 譜面分岐の切り替わり: 「〇〇譜面」の文字が上下に入れ替わり、レーンの色が変わって、「レベルアップ」「レベルダウン」の札が出る
+#define BRANCH_TICK  (1.0 / 60.0)	// 1コマの長さ
+#define BRANCH_KEYS  20
+#define LEVEL_KEYS   59				// 札を出しておくコマ数
+struct BranchLabel { signed char step, dy; unsigned char a; };	// 文字(何段目か。-1 = なし、上下のずれ、濃さ)
+static const BranchLabel BRANCH_MOVE[4][BRANCH_KEYS][2] = {
+	{	// 1段上がる
+		{{0, 0, 0xff}, {-1, 0, 0x00}}, {{0, -1, 0xff}, {-1, 0, 0x00}}, {{0, -3, 0xff}, {-1, 0, 0x00}}, {{0, -4, 0xff}, {-1, 0, 0x00}},
+		{{0, -6, 0xff}, {-1, 0, 0x00}}, {{0, -5, 0xe5}, {-1, 0, 0x00}}, {{0, -3, 0xcc}, {-1, 0, 0x00}}, {{0, -1, 0xb2}, {-1, 0, 0x00}},
+		{{0, 1, 0x99}, {-1, 0, 0x00}}, {{0, 3, 0x7f}, {1, -14, 0x24}}, {{0, 4, 0x66}, {1, -12, 0x48}}, {{0, 6, 0x4c}, {1, -10, 0x6d}},
+		{{0, 8, 0x33}, {1, -7, 0x91}}, {{0, 10, 0x19}, {1, -5, 0xb6}}, {{1, -3, 0xda}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}},
+		{{1, -1, 0xff}, {-1, 0, 0x00}}, {{1, -3, 0xff}, {-1, 0, 0x00}}, {{1, -2, 0xff}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}},
+	},
+	{	// 2段上がる(途中で真ん中の譜面を通る)
+		{{0, 0, 0xff}, {-1, 0, 0x00}}, {{0, -2, 0xff}, {-1, 0, 0x00}}, {{0, -4, 0xff}, {-1, 0, 0x00}}, {{0, -6, 0xff}, {-1, 0, 0x00}},
+		{{0, -2, 0xcc}, {-1, 0, 0x00}}, {{0, 2, 0x99}, {-1, 0, 0x00}}, {{0, 7, 0x66}, {-1, 0, 0x00}}, {{0, 11, 0x33}, {1, -11, 0x55}},
+		{{1, -6, 0xaa}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}}, {{1, 2, 0xd4}, {-1, 0, 0x00}}, {{1, 5, 0xaa}, {-1, 0, 0x00}},
+		{{1, 8, 0x7f}, {2, -12, 0x3f}}, {{1, 10, 0x55}, {2, -8, 0x7f}}, {{1, 13, 0x2a}, {2, -4, 0xbf}}, {{2, 0, 0xff}, {-1, 0, 0x00}},
+		{{2, -1, 0xff}, {-1, 0, 0x00}}, {{2, -3, 0xff}, {-1, 0, 0x00}}, {{2, -2, 0xff}, {-1, 0, 0x00}}, {{2, 0, 0xff}, {-1, 0, 0x00}},
+	},
+	{	// 1段下がる
+		{{0, 0, 0xff}, {-1, 0, 0x00}}, {{0, 1, 0xff}, {-1, 0, 0x00}}, {{0, 2, 0xff}, {-1, 0, 0x00}}, {{0, 3, 0xff}, {-1, 0, 0x00}},
+		{{0, 4, 0xff}, {-1, 0, 0x00}}, {{0, 2, 0xe5}, {-1, 0, 0x00}}, {{0, 0, 0xcc}, {-1, 0, 0x00}}, {{0, -2, 0xb2}, {-1, 0, 0x00}},
+		{{0, -4, 0x99}, {-1, 0, 0x00}}, {{0, -6, 0x7f}, {1, 14, 0x24}}, {{0, -8, 0x66}, {1, 11, 0x48}}, {{0, -10, 0x4c}, {1, 8, 0x6d}},
+		{{0, -12, 0x33}, {1, 6, 0x91}}, {{0, -14, 0x19}, {1, 3, 0xb6}}, {{1, 0, 0xda}, {-1, 0, 0x00}}, {{1, -3, 0xff}, {-1, 0, 0x00}},
+		{{1, -2, 0xff}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}}, {{1, 0, 0xff}, {-1, 0, 0x00}},
+	},
+	{	// 2段下がる
+		{{0, 0, 0xff}, {-1, 0, 0x00}}, {{0, 1, 0xff}, {-1, 0, 0x00}}, {{0, 2, 0xff}, {-1, 0, 0x00}}, {{0, 4, 0xff}, {-1, 0, 0x00}},
+		{{0, 1, 0xd4}, {-1, 0, 0x00}}, {{0, -2, 0xaa}, {-1, 0, 0x00}}, {{0, -6, 0x7f}, {-1, 0, 0x00}}, {{1, 11, 0x55}, {0, -9, 0x55}},
+		{{1, 6, 0xaa}, {0, -12, 0x2a}}, {{1, 0, 0xff}, {-1, 0, 0x00}}, {{1, -2, 0xd4}, {-1, 0, 0x00}}, {{1, -5, 0xaa}, {-1, 0, 0x00}},
+		{{2, 12, 0x3f}, {1, -8, 0x7f}}, {{2, 7, 0x7f}, {1, -10, 0x55}}, {{2, 2, 0xbf}, {1, -13, 0x2a}}, {{2, -3, 0xff}, {-1, 0, 0x00}},
+		{{2, -2, 0xff}, {-1, 0, 0x00}}, {{2, 0, 0xff}, {-1, 0, 0x00}}, {{2, 0, 0xff}, {-1, 0, 0x00}}, {{2, 0, 0xff}, {-1, 0, 0x00}},
+	},
+};
+
+// 絵を中心の位置・横に広げる量・濃さを指定して描く
+static void draw_branch_sprite(int id, float cx, float cy, float gx, float gy, float alpha) {
+	const C2D_Image& img = g_sprites[id].image;
+	if (img.tex == NULL) return;
+	const float w = img.subtex->width / 2.0f + gx, h = img.subtex->height / 2.0f + gy;
+	draw_sprite_rect(id, cx - w, cy - h, cx + w, cy + h, alpha);
+}
+
 static void draw_lane() {
 
 	if (g_chart.has_branch && g_branch_shown) {
-		switch (g_branch) {
-		case BRANCH_E:
-			draw_sprite(SPRITE_LANE_EXPERT, 233, 109);
-			draw_sprite(SPRITE_CHART_EXPERT, 350, 110);
-			break;
-		case BRANCH_M:
-			draw_sprite(SPRITE_LANE_MASTER, 233, 109);
-			draw_sprite(SPRITE_CHART_MASTER, 350, 110);
-			break;
-		default:
-			draw_sprite(SPRITE_CHART_NORMAL, 350, 110);
-			break;
+		static const u32 color[4] = { 0, 0, 0x1188BB, 0xEE11BB };	// 玄人・達人のレーンの色
+		const double e = g_now - g_branch_t;
+		const int k = e >= 0 && e < BRANCH_KEYS * BRANCH_TICK && g_branch != g_branch_prev ? (int)(e / BRANCH_TICK) : BRANCH_KEYS - 1;
+		const float f = k / (float)(BRANCH_KEYS - 1);
+		if (f < 1 && color[g_branch_prev]) draw_rect(64, 86, TOP_WIDTH - 64, 46, color[g_branch_prev], 0.4f * (1 - f));
+		if (color[g_branch]) draw_rect(64, 86, TOP_WIDTH - 64, 46, color[g_branch], 0.4f * f);
+		if (f < 1) {
+			const int d = g_branch > g_branch_prev ? 1 : -1;
+			const BranchLabel* key = BRANCH_MOVE[(d > 0 ? 0 : 2) + abs(g_branch - g_branch_prev) - 1][k];
+			for (int i = 0; i < 2; i++) {
+				if (key[i].step < 0) continue;
+				draw_branch_sprite(SPRITE_CHART_NORMAL + g_branch_prev - BRANCH_N + d * key[i].step, 348, 109 + key[i].dy, 0, 0, key[i].a / 255.0f);
+			}
 		}
+		else draw_branch_sprite(SPRITE_CHART_NORMAL + g_branch - BRANCH_N, 348, 109, 0, 0, 1);
 	}
 	draw_sprite(SPRITE_JUDGE_CIRCLE, g_jx, g_jy);
 }
 
-// ゴーゴータイムの判定枠の炎(魂ゲージより手前に出す)。4 コマを 1 秒に 15 回切り替えて揺らす
+// 「レベルアップ」「レベルダウン」の札。少し膨らんで戻り、最後に消える
+static void draw_level_change() {
+
+	if (!g_chart.has_branch || !g_branch_shown || g_branch == g_branch_prev) return;
+	const double e = g_now - g_branch_t;
+	if (e < 0 || e >= LEVEL_KEYS * BRANCH_TICK) return;
+	const int k = (int)(e / BRANCH_TICK);
+	const float g = k < 13 ? (k <= 6 ? k / 6.0f : (13 - k) / 7.0f) : 0;		// 6 コマ目がいちばん大きい
+	draw_branch_sprite(g_branch > g_branch_prev ? SPRITE_LEVEL_UP : SPRITE_LEVEL_DOWN, 168, 60, 8 * g, 3 * g, k >= 55 ? (LEVEL_KEYS - k) * 0.2f : 1);
+}
+
+// ゴーゴータイムの判定枠の炎(魂ゲージより手前に出す)
 // ---- ゴーゴータイムの判定枠の炎とレーン(始まり・くり返し・終わり)
-// 1コマ = 2/60秒。炎の絵(SPRITE_GOGO_FIRE0〜7)を判定枠の中心からの矩形(左,右,上,下)に引き伸ばして描く
+// 1コマ = 1/60秒。炎の絵(SPRITE_GOGO_FIRE0〜7)を判定枠の中心からの矩形(左,右,上,下)に引き伸ばして描く
 struct GogoFireKey { signed char img; short x0, x1, y0, y1; unsigned char a; unsigned char lane_h, lane_a; };
 static const GogoFireKey GOGO_START[] = {	// 小さい炎が大きく燃え上がって、いつもの大きさに戻る。レーンは上下に開く
 	{0, -6, 8, -9, 6, 0x80, 2, 0x33}, {0, -25, 31, -33, 22, 0x9f, 2, 0x66}, {1, -43, 54, -58, 39, 0xbf, 2, 0x99},
@@ -3571,7 +3814,7 @@ static const GogoFireKey GOGO_END[] = {		// 炎が縮んで消え、レーンも
 	{0, -32, 40, -43, 29, 0xff, 24, 0xcc}, {0, -25, 31, -33, 22, 0xbf, 24, 0x99}, {1, -18, 22, -24, 16, 0x7f, 24, 0x66},
 	{-1, 0, 0, 0, 0, 0, 24, 0x33},
 };
-#define GOGO_TICK (2.0 / 60.0)
+#define GOGO_TICK (1.0 / 60.0)
 
 // 今のコマ(無ければ NULL)
 static const GogoFireKey* gogo_key() {
@@ -3782,7 +4025,7 @@ static void draw_kusudama_big(double t) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		const Note& n = c.notes[i];
 		if (n.time > t) break;
-		if (n.type == NOTE_KUSUDAMA && n.state == NS_PENDING && visible_branch(n.branch) && t < n.end_time) { act = &n; break; }
+		if (n.type == NOTE_KUSUDAMA && n.state == NS_PENDING && visible_item(n) && t < n.end_time) { act = &n; break; }
 	}
 	if (act) {
 		double e = t - act->time;
@@ -4020,7 +4263,7 @@ static void draw_senote(const Note& n, double t) {
 	note_pos(n, t, &x, &y, &x2, &y2);
 	if (is_balloon(n.type) && t >= n.time && t < n.end_time) { x = g_jx; y = g_jy; }
 
-	if (!is_plain_lane(n.dir, n.speed_y, n.bms_speed_y)) {
+	if (!is_plain_lane(n)) {
 		// 縦・斜めに流れる時はノーツのすぐ下に文字だけ出す
 		float ty = y + (SENOTE_Y - (float)NOTES_Y);
 		if (x < -20 || x > TOP_WIDTH + 20 || ty < -20 || ty > TOP_HEIGHT) return;
@@ -4059,11 +4302,11 @@ static void draw_senote(const Note& n, double t) {
 static bool draw_bar(size_t i, double t, bool draw) {
 
 	const BarLine& b = g_chart.bars[i];
-	if (!b.visible || !visible_branch(b.branch)) return false;
+	if (!b.visible || !visible_item(b)) return false;
 	float ox, oy;
-	obj_offset(b.time - t, b.beat - g_beat_now, b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, b.dir, b.smode, &ox, &oy, t, g_beat_now, true);
+	obj_offset(b.time - t, { b.beat - g_vbeat, b.beat_i - g_vbeat_i }, b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, b.dir, b.smode, &ox, &oy, t, true);
 	float x = g_jx + ox, y = g_jy + oy;
-	if (is_plain_lane(b.dir, b.speed_y, b.bms_speed_y)) {
+	if (is_plain_lane(b)) {
 		if (x < 62 || x > TOP_WIDTH) return false;
 		if (draw) draw_rect(x, 86, 1, 46, 0xFFFFFF);
 	}
@@ -4072,7 +4315,7 @@ static bool draw_bar(size_t i, double t, bool draw) {
 		if (x < -23 || x > TOP_WIDTH + 23 || y < -23 || y > TOP_HEIGHT + 23) return false;
 		if (!draw) return true;
 		float vx, vy;
-		obj_velocity(b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, g_chart.bpm > 0 ? (float)g_chart.bpm : 120.0f, b.dir, b.smode, &vx, &vy);
+		obj_velocity(b.speed, b.speed_y, b.bms_speed, b.bms_speed_y, g_chart.bpm > 0 ? (float)g_chart.bpm : 120.0f, b.hs_re, b.hs_im, b.dir, b.smode, &vx, &vy);
 		float len = sqrtf(vx * vx + vy * vy);
 		float px = 0, py = 1;					// 線の向き(動きに垂直)
 		if (len > 0.0001f) { px = -vy / len; py = vx / len; }
@@ -4135,6 +4378,8 @@ static void draw_judge(double t, bool text);
 static void draw_notes(double t) {
 
 	Chart& c = g_chart;
+	// 段位道場で途中で終わったら、次の曲の音符と小節線は出さない
+	const double t_end = g_dan_failed && g_dan_seg + 1 < (int)c.dan.size() ? c.dan[g_dan_seg + 1].curtain_time : 1e18;
 
 	// 小節線
 	int bars = 0;
@@ -4145,7 +4390,7 @@ static void draw_notes(double t) {
 	}
 	for (size_t i = g_bar_ptr; i < c.bars.size() && bars < DRAW_BARS_MAX; i++) {
 		const BarLine& b = c.bars[i];
-		if (b.time - t > g_bar_ahead) break;
+		if (b.time - t > g_bar_ahead || b.time >= t_end) break;
 		if (b.time - t > g_bar_ahead_v[i]) continue;
 		if (draw_bar(i, t)) bars++;
 	}
@@ -4163,9 +4408,9 @@ static void draw_notes(double t) {
 	g_draw_list.clear();
 	for (size_t i = g_note_ptr; i < c.notes.size() && g_draw_list.size() < DRAW_NOTES_MAX; i++) {
 		const Note& n = c.notes[i];
-		if (n.time - t > g_note_ahead) break;
+		if (n.time - t > g_note_ahead || n.time >= t_end) break;
 		if (n.time - t > g_note_ahead_v[i]) continue;
-		if (!visible_branch(n.branch) || n.state == NS_HIT) continue;
+		if (!visible_item(n) || n.state == NS_HIT) continue;
 		if (n.state == NS_DONE && !(n.type == NOTE_ROLL || n.type == NOTE_BIG_ROLL)) continue;
 		if (!note_appeared(n, t)) continue;
 		float x, y, x_end, y_end;
@@ -4492,36 +4737,76 @@ static std::string branch_req(double v, bool pct, int range) {
 	return b;
 }
 
+// 分岐の名前の札(普通 = 灰、玄人 = 青、達人 = 紫。レーンの色に合わせる)。幅を返す。max_w に入らなければ文字を詰める
+static float draw_branch_tag(float x, float y, float h, float size, int br, const std::string& text, float max_w) {
+	static const int col[4] = { 0x68708F, 0x68708F, 0x1878C8, 0xB42C94 };
+	float tw, th;
+	text_size(text.c_str(), size, &tw, &th);
+	const float w = std::min(tw + 12, max_w);
+	draw_round_rect(x, y, w, h, h / 2, col[br & 3]);
+	draw_text_fit(x + w / 2, y + (h - th) / 2, size, 0xFFFFFF, text.c_str(), w - 10, ALIGN_CENTER, 0.3f);
+	return w;
+}
+
 // 譜面分岐ガイド(OpenTaiko と同じく、条件の今の値・このままなら行く分岐・次の分岐までの小節・条件を出す。オートでは出さない)
+// 演奏しながら読めるように、今の値と行き先を大きく、分岐の名前は色の付いた札で出す
 static void draw_branch_guide(double t) {
 	if (!g_opt.branch_guide || g_auto || !g_chart.has_branch) return;
+	if (g_dan && !g_branch_shown && !g_chart.hidden_branch) return;	// 段位道場の、分岐の無い曲
 	const Chart& c = g_chart;
 	size_t i = g_branch_ptr;
-	while (i < c.branches.size() && !visible_branch(c.branches[i].branch)) i++;
-	const float x = 134, y = g_opt.disp_judge_count && g_opt.judge_top ? 3 : 6, w = 206;	// スコアの右、ゲージの上の空いている所に 3 行で
-	draw_round_rect(x - 5, y - 3, w + 10, y < 6 ? 42 : 44, 6, 0x000000, 0.55f);
-	if (i >= c.branches.size()) { draw_text_fit(x, y + 12, 0.42f, 0xFFFFFF, tr(TEXT_BG_END), w); return; }
+	while (i < c.branches.size() && !visible_item(c.branches[i])) i++;
+	// スコアの右、ゲージの上の空いている所に 2 行で。右端は、画面の端かタイマー・はやさ・fps の表示の手前まで
+	const float px = 129, py = g_opt.disp_judge_count && g_opt.judge_top ? 0 : 3;
+	const float pr = spm(SPECIAL_DYNAMIC_BEAT) ? TOP_WIDTH - 58 : sp_timed() || g_opt.disp_fps ? 346 : TOP_WIDTH - 4;
+	const float x = px + 7, w = pr - 6 - x;
+	draw_round_rect(px, py, pr - px, 42, 6, 0x000000, 0.72f);
+	if (i >= c.branches.size()) { draw_text_fit(x, py + 13, 0.54f, 0xFFFFFF, tr(TEXT_BG_END), w); return; }
 	const BranchPoint& bp = c.branches[i];
 	const int bn[4] = { TEXT_BR_NORMAL, TEXT_BR_NORMAL, TEXT_BR_EXPERT, TEXT_BR_MASTER };
 	char buf[96];
 	int measures = 0;
 	for (double b : g_pr_bars) if (b > t + 1e-4 && b <= bp.start_time + 1e-4) measures++;
-	if (bp.condition == BRANCH_COND_KEEP || bp.condition == BRANCH_COND_NONE) {
-		draw_text_fit(x, y, 0.4f, 0xFFFFFF, tr(TEXT_BG_KEEP), w);
-	}
-	else {
-		double v = branch_value(bp);
-		int r = (g_pr && g_pr_branch >= 0) ? g_pr_branch : g_levelhold ? g_branch : branch_result(bp, v);
-		bool pct;
-		std::string l = branch_cond_name(bp.condition, &pct);	// 精度 82.5%  →  達人
-		l += " " + branch_num(v, pct, pct ? 1 : 0) + "  →  " + tr(bn[r & 3]);
-		if (g_levelhold) l += std::string(" (") + tr(TEXT_BG_HOLD) + ")";
-		draw_text_fit(x, y, 0.4f, 0xFFFFFF, l.c_str(), w);
-		l = std::string(tr(TEXT_BR_EXPERT)) + " " + branch_req(bp.x, pct, bp.range) + " / " + tr(TEXT_BR_MASTER) + " " + branch_req(bp.y, pct, bp.range);
-		draw_text_fit(x, y + 13, 0.38f, 0xD0D8F0, l.c_str(), w);
-	}
 	snprintf(buf, sizeof(buf), tr(TEXT_BG_NEXT), measures);
-	draw_text_fit(x, y + 26, 0.38f, 0xD0D8F0, buf, w);
+	if (bp.condition == BRANCH_COND_KEEP || bp.condition == BRANCH_COND_NONE) {
+		draw_text_fit(x, py + 3, 0.54f, 0xFFFFFF, tr(TEXT_BG_KEEP), w);
+		draw_text_fit(x, py + 22, 0.5f, 0xFFE27A, buf, w);
+		return;
+	}
+	const double v = branch_value(bp);
+	const int r = (g_pr && g_pr_branch >= 0) ? g_pr_branch : g_levelhold ? g_branch : branch_result(bp, v);
+	bool pct;
+	const std::string name = branch_cond_name(bp.condition, &pct), num = branch_num(v, pct, pct ? 1 : 0);
+
+	// 1 行目: 精度 82.5% → [達人]        あと3小節
+	float mw, nw, kw, aw, tw, h;
+	text_size(buf, 0.48f, &mw, &h);
+	if (mw > w * 0.32f) mw = w * 0.32f;
+	std::string dest = tr(bn[r & 3]);
+	if (g_levelhold) dest += std::string(" (") + tr(TEXT_BG_HOLD) + ")";
+	text_size(dest.c_str(), 0.5f, &tw, &h);
+	text_size("→", 0.5f, &aw, &h);
+	// 数字のけた数が変わっても右の札が動かないように、いちばん長い時の幅を空けておく
+	text_size(pct ? "88.8%" : branch_num(std::max(v, std::max(bp.x, bp.y)), false, 0).c_str(), 0.6f, &nw, &h);
+	text_size(name.c_str(), 0.5f, &kw, &h);
+	const float tag = std::min(tw + 12, w * 0.32f), arrow = aw + 8;
+	float room = w - tag - arrow - nw - 5 - (mw + 8);		// 条件の名前に使える幅
+	if (room < kw * 0.6f) { room += mw + 8; mw = 0; }		// 長い名前(大音符だけの条件など)は、小節の数を出さずに詰める
+	kw = std::max(20.0f, std::min(kw, room));
+	if (mw > 0) draw_text_fit(x + w, py + 4, 0.48f, 0xFFE27A, buf, mw, ALIGN_RIGHT, 0.3f);
+	draw_text_fit(x, py + 3, 0.5f, 0xFFFFFF, name.c_str(), kw, ALIGN_LEFT, 0.1f);
+	float nx = x + kw + 5;
+	draw_text_fit(nx, py + 1, 0.6f, 0xFFFFFF, num.c_str(), nw, ALIGN_LEFT, 0.3f);
+	nx += nw;
+	draw_text(nx + 4, py + 3, 0.5f, 0xFFFFFF, "→");
+	draw_branch_tag(nx + arrow, py + 3, 17, 0.5f, r, dest, tag);
+
+	// 2 行目: [玄人] 75%以上  [達人] 93%以上
+	for (int k = 0; k < 2; k++) {
+		const float cx = x + (w / 2 + 2) * k, cw = w / 2 - 2;
+		const float g = draw_branch_tag(cx, py + 24, 15, 0.44f, k ? BRANCH_M : BRANCH_E, tr(bn[k ? BRANCH_M : BRANCH_E]), cw * 0.48f) + 4;
+		draw_text_fit(cx + g, py + 23.5f, 0.5f, 0xFFFFFF, branch_req(k ? bp.y : bp.x, pct, bp.range).c_str(), cw - g, ALIGN_LEFT, 0.3f);
+	}
 }
 
 // ドンちゃんの今の動きとコマ。風船・くす玉の間はその位置へ動く
@@ -4547,13 +4832,13 @@ static void don_state(double t, int* anim, int* frame) {
 	for (size_t i = g_note_ptr; i < c.notes.size(); i++) {
 		const Note& n = c.notes[i];
 		if (n.time > t) break;
-		if (n.state != NS_PENDING || !visible_branch(n.branch) || t >= n.end_time) continue;
-		if (n.type == NOTE_DENDEN || n.type == NOTE_BALLOON) { if (n.hits > 0) bal = &n; break; }	// 叩き始めるまでは下りてこない(原作)
+		if (n.state != NS_PENDING || !visible_item(n) || t >= n.end_time) continue;
+		if (n.type == NOTE_BALLOON) { if (n.hits > 0) bal = &n; break; }	// 叩き始めるまでは下りてこない(原作)
 		if (n.type == NOTE_KUSUDAMA) { kusu = true; break; }
 	}
 	g_don_balloon = NULL;
 	// 魂ゲージが満タンの間は踊る。満タンになった時(ゴーゴー中ならゴーゴーが終わった時)に、振り向く動きを 1 回入れる
-	const bool maxed = g_gauge_soul > 0 && gauge_step(g_gauge) >= g_gauge_soul;
+	const bool maxed = gauge_full();
 	const bool dance = maxed && !g_gogo && !bal && !kusu;
 	if (!maxed && g_don_shot >= 0 && g_don_shot == donchan_anim("clear_turn")) g_don_shot = -1;
 	if (!dance) g_don_clear = false;
@@ -4605,7 +4890,7 @@ static void draw_dancers(double t) {
 	if (bpm < 60) bpm = 60;
 	if (bpm > 320) bpm = 320;
 	g_dancer_beat += dt * bpm / 60.0;
-	float ratio = g_gauge_norma > 0 ? (float)gauge_step(g_gauge) / g_gauge_norma : 0;
+	float ratio = g_gauge_norma > 0 ? (float)(g_gauge / g_gauge_norma) : 0;
 	if (g_tower || g_dan) ratio = 0;	// 塔・段位はクリアの線が無いので 1 人だけ
 	dancer_draw(g_anim_beat, g_dancer_beat, ratio);
 }
@@ -4685,6 +4970,15 @@ void game_update(int don, int katsu) {
 #endif
 		update_jpos(t);
 		update_lyrics(t);
+#ifdef TJA_AUTOSTART
+		while (g_dbg_hit_ptr < g_dbg_hits.size() && g_dbg_hits[g_dbg_hit_ptr].first <= t) {
+			const std::pair<double, int> h = g_dbg_hits[g_dbg_hit_ptr++];
+			g_now = h.first;
+			update_notes(h.first, h.second == 1, h.second == 2);
+			g_now = t;
+			dbg_hits_log(h.first, h.second);
+		}
+#endif
 		update_notes(t, don, katsu);
 		timed_frame(t);
 		dyn_frame(t);
@@ -4705,7 +4999,7 @@ void game_update(int don, int katsu) {
 			}
 		}
 #endif
-		if (g_dan) update_exams(g_finish_time >= 0 || t > g_chart.last_time + 0.5);
+		if (g_dan) update_exams(g_finish_time >= 0 || (t > g_chart.last_time + 0.5 && dan_song_judged()));
 
 		if (g_finish_time < 0 && t > g_chart.last_time + 0.5 && (!music_is_open() || music_is_finished())) g_finish_time = t;
 		if (g_pr && g_finish_time >= 0) {	// れんしゅう: 曲が終わったら結果へは行かず、再開した小節に戻って止める(OpenTaiko と同じく終わりの演出は出さない)
@@ -4760,6 +5054,7 @@ void game_update(int don, int katsu) {
 	draw_judge(t, true);
 	draw_text_judge(t);	// ADLIB・BOMB はスコアより手前
 	draw_branch_guide(t);
+	draw_level_change();
 	draw_dyn();
 	draw_timed();
 	draw_endfx(t);		// 曲の終わりの演出はいちばん手前
@@ -4823,8 +5118,7 @@ void game_draw_result() {
 	const float gx = 22, gw = TOP_WIDTH - 44 - 70;
 	double gauge = 0, norma = 0.8;
 	if (g_gauge_soul > 0) {
-		gauge = (double)gauge_step(g_gauge) / g_gauge_soul;
-		if (gauge > 1.0) gauge = 1.0;
+		gauge = g_gauge / g_gauge_soul;
 		norma = (double)g_gauge_norma / g_gauge_soul;
 	}
 	float cy;
@@ -4842,7 +5136,7 @@ void game_draw_result() {
 	else {
 		if (!g_tower) {
 			draw_round_rect(gx, gy, gw, 12, 6, 0x15183A);
-			if (gauge > 0) draw_round_rect(gx, gy, gw * gauge < 12 ? 12 : gw * gauge, 12, 6, gauge >= norma ? UI_GOLD : UI_ACCENT);
+			if (gauge > 0) draw_round_rect(gx, gy, gw * gauge < 12 ? 12 : gw * gauge, 12, 6, gauge_cleared() ? UI_GOLD : UI_ACCENT);
 			draw_rect(gx + gw * norma, gy - 3, 2, 18, 0xFFFFFF, 0.8f);
 		}
 		else {	// タワー: ゲージの代わりに上った階
@@ -4867,9 +5161,10 @@ void game_draw_result() {
 	snprintf(buf, sizeof(buf), "%d", r.score);
 	{	// 段位で条件の行が多いと枠が低くなるので、最大コンボ数と重ならないよう数字を小さくする
 		float ss = 1.2f, sy = cy + 34, avail = ch - 46;	// 見出し(24)と最大コンボ数(22)を除いた高さ
-		if (avail < 37) {
+		if (avail < 48) {
 			ss = avail / 31.0f;
 			if (ss < 0.6f) ss = 0.6f;
+			if (ss > 1.2f) ss = 1.2f;
 			sy = cy + 23 + (avail - ss * 31.0f) / 2;
 		}
 		draw_text_fit(180, sy, ss, UI_TEXT, buf, 160, ALIGN_RIGHT);
