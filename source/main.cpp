@@ -715,13 +715,16 @@ int main() {
 
 		case SCENE_SELECT: {
 			select_bg_poll();
+			// 下画面でスキンの一覧を開いている間は、一覧が使うボタンを選曲に渡さない
+			const u32 menu_keys = option_menu_keys();
+			u32 sDown = kDown & ~menu_keys, sRepeat = kRepeat & ~menu_keys;
 			// コナミコマンド(↑↑↓↓←→←→BA)で隠しミニゲーム。最後の A は選曲に渡さない
-			if (konami_input(kDown)) {
+			if (konami_input(sDown)) {
 				snake_start();
 				scene = SCENE_SNAKE;
-				kDown = kRepeat = 0;
+				kDown = kRepeat = sDown = sRepeat = 0;
 			}
-			int r = select_update(kDown, kRepeat, &song_id, &course);
+			int r = select_update(sDown, sRepeat, &song_id, &course);
 			if (r == SELRESULT_EXIT) {	// 終了する時の画面(後片付けが終わるまで出ている)
 				ui_background(TOP_WIDTH, TOP_HEIGHT);
 				draw_text(TOP_WIDTH / 2, 96, 0.85f, UI_TEXT, "Thank you for Playing!", ALIGN_CENTER);
@@ -913,6 +916,7 @@ int main() {
 		int lr;
 		while (!game_load_poll(&lr)) svcSleepThread(10 * 1000 * 1000LL);
 	}
+	select_quit_begin();	// 止める順番を待たせずに、裏の処理すべてに先に知らせる
 	select_bg_stop();
 	select_preview_stop();
 	select_save_finish();
