@@ -24,6 +24,7 @@ void score_reset(size_t song_count);		// 曲リストを作り直した時に呼
 // 全曲のスコアファイルを裏のスレッドで読む(選曲画面の描画を止めないため)
 void score_start_loader();
 void score_enable_loader(bool on);	// false の間は score_start_loader しても読まない(曲リストを少しずつ作っている間)
+void score_loader_quit();		// やめるように知らせるだけ(後で score_stop_loader を呼ぶ)
 void score_stop_loader();
 void score_loader_hold(int level);	// 0 = 普通、1 = 控えめに読む、2 = 読まない(曲を開いている間)
 void score_loader_pause(bool pause);	// 演奏中は成績の読み込みを止める
