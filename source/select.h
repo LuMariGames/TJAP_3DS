@@ -50,6 +50,7 @@ void select_toast(const std::string& msg, double sec);	// 上画面に一時メ�
 void select_request_search();		// 検索のキーボードを開く(オプションの検索ボックスから)
 const char* select_query();		// 今の検索の文字列(空なら検索していない)
 bool select_search_pending();		// 検索のキーボードを開く予定がある
+void select_quit_begin();				// 終了する時に最初に呼ぶ(裏の処理すべてに、やめるように知らせる)
 void select_bg_stop();
 
 enum SELECT_RESULT {
