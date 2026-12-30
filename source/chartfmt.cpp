@@ -401,11 +401,14 @@ static std::string abs_path(const std::string& dir, const std::string& name) {
 	return name.empty() ? name : path_join(dir, name);
 }
 
-static double beat_at(const std::vector<TempoPoint>& tp, double t, double defbpm) {
-	if (tp.empty()) return t * defbpm / 15.0;
+// 時刻 t の拍の位置(re, im: #HISPEED を含めた位置。pure: 含めない拍)
+struct BeatPos { double re, im, pure; };
+static BeatPos beat_at(const std::vector<TempoPoint>& tp, double t, double defbpm) {
+	if (tp.empty()) { double b = t * defbpm / 15.0; return { b, 0, b }; }
 	size_t k = 0;
 	for (size_t i = 0; i < tp.size() && tp[i].time <= t; i++) k = i;
-	return tp[k].beat + (t - tp[k].time) * tp[k].bpm / 15.0;
+	double b = (t - tp[k].time) * tp[k].bpm / 15.0;
+	return { tp[k].beat + b * tp[k].hs_re, tp[k].beat_i + b * tp[k].hs_im, tp[k].pure_beat + b };
 }
 
 struct SubSong { SongEntry song; int course; };
@@ -425,6 +428,7 @@ static bool merge_songs(const std::vector<SubSong>& list, const ChartOption& opt
 			out.scroll_mode = c.scroll_mode;
 			out.headscroll = c.headscroll;
 		}
+		if (c.scroll_mode != SCROLL_NORMAL) out.scroll_mode = c.scroll_mode;	// どれかの曲が拍で動く方式を使っているか
 		double pre = 0;
 		if (!c.notes.empty() && c.notes[0].time < 0) pre = -c.notes[0].time;
 		if (!c.bars.empty() && c.bars[0].time < 0) pre = std::max(pre, -c.bars[0].time);
@@ -439,28 +443,54 @@ static bool merge_songs(const std::vector<SubSong>& list, const ChartOption& opt
 		d.scorediff = c.scorediff;
 		d.curtain_time = cur;
 		d.start_time = start;
+		d.songvol = c.songvol;
 		out.dan.push_back(d);
 
-		double db = beat_at(out.tempo, start, out.bpm) - beat_at(c.tempo, 0, c.bpm);
+		// 分岐の番号は曲ごとに 1 から付いているので、前の曲までの分だけずらす
+		const uint16_t sb = (uint16_t)out.branches.size();
+		// 前の曲の状態を持ち越さない(分岐・ゴーゴー・#SPLITLANE・#ENABLEDORON・#JPOSSCROLL・歌詞)
+		if (k > 0) {
+			static const uint8_t reset_ev[] = { EVENT_NEXTSONG, EVENT_GOGO_END, EVENT_MERGELANE, EVENT_DORON_OFF };
+			for (uint8_t ty : reset_ev) { ChartEvent e; e.time = cur; e.type = ty; e.branch = BRANCH_COMMON; e.sec = sb; e.song = (uint8_t)k; out.events.push_back(e); }
+			JposMove j;
+			j.time = cur; j.duration = 0; j.dx = j.dy = 0; j.branch = BRANCH_COMMON; j.home = true;
+			out.jpos.push_back(j);
+			Lyric l;
+			l.time = cur; l.branch = BRANCH_COMMON;
+			out.lyrics.push_back(l);
+		}
+		// この曲の命令は、次の曲の幕が下りるまでに終わらせる(曲の終わりより後に書かれた #GOGOSTART などが次の曲に掛からないように)。
+		// 小節線と速さは、それより後の物を捨てる
+		const bool last = k + 1 >= list.size() || k + 1 >= 64;
+		const double seg_end = last ? 1e18 : start + c.last_time + 1.0 - 1e-4;
+
+		const BeatPos b0 = beat_at(out.tempo, start, out.bpm), b1 = beat_at(c.tempo, 0, c.bpm);
+		const double db = b0.re - b1.re, dbi = b0.im - b1.im, dpure = b0.pure - b1.pure;
+		const uint32_t def0 = (uint32_t)out.notes.size();
 		for (size_t i = 0; i < c.notes.size(); i++) {
 			Note n = c.notes[i];
 			n.time += start; n.end_time += start;
 			n.beat += db; n.end_beat += db;
+			n.beat_i += (float)dbi; n.end_beat_i += (float)dbi;
 			n.seg = (uint8_t)k;
+			n.sec += sb;
+			n.def += def0;
 			out.notes.push_back(n);
 		}
-		for (size_t i = 0; i < c.bars.size(); i++) { BarLine b = c.bars[i]; b.time += start; b.beat += db; out.bars.push_back(b); }
-		for (size_t i = 0; i < c.events.size(); i++) { ChartEvent e = c.events[i]; e.time += start; out.events.push_back(e); }
+		for (size_t i = 0; i < c.bars.size(); i++) { BarLine b = c.bars[i]; b.time += start; if (b.time > seg_end) continue; b.beat += db; b.beat_i += (float)dbi; b.sec += sb; out.bars.push_back(b); }
+		for (size_t i = 0; i < c.events.size(); i++) { ChartEvent e = c.events[i]; e.time = std::min(e.time + start, seg_end); e.sec += sb; if (e.type == EVENT_NEXTSONG) e.song = (uint8_t)k; out.events.push_back(e); }
 		for (size_t i = 0; i < c.branches.size(); i++) {
 			BranchPoint b = c.branches[i];
 			b.judge_time += start; b.start_time += start;
+			b.sec += sb;
 			out.branches.push_back(b);
 		}
-		for (size_t i = 0; i < c.tempo.size(); i++) { TempoPoint t = c.tempo[i]; t.time += start; t.beat += db; out.tempo.push_back(t); }
-		for (size_t i = 0; i < c.jpos.size(); i++) { JposMove j = c.jpos[i]; j.time += start; out.jpos.push_back(j); }
-		for (size_t i = 0; i < c.lyrics.size(); i++) { Lyric l = c.lyrics[i]; l.time += start; out.lyrics.push_back(l); }
+		for (size_t i = 0; i < c.tempo.size(); i++) { TempoPoint t = c.tempo[i]; t.time += start; if (t.time > seg_end) continue; t.beat += db; t.beat_i += dbi; t.pure_beat += dpure; t.sec += sb; out.tempo.push_back(t); }
+		for (size_t i = 0; i < c.jpos.size(); i++) { JposMove j = c.jpos[i]; j.time = std::min(j.time + start, seg_end); j.sec += sb; out.jpos.push_back(j); }
+		for (size_t i = 0; i < c.lyrics.size(); i++) { Lyric l = c.lyrics[i]; l.time = std::min(l.time + start, seg_end); l.sec += sb; out.lyrics.push_back(l); }
 		if (c.has_branch) out.has_branch = true;
 
+		if (last && c.end_time > -1e8) out.end_time = start + c.end_time;	// 終わりの演出は、最後の曲の #END に合わせる
 		double end = c.last_time;
 		cur = start + end + 1.0;
 	}
