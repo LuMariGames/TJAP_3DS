@@ -1548,7 +1548,8 @@ static void balloon_hit(Note& n) {
 	}
 }
 
-uint8_t DorK = 0;
+static uint8_t DorK = 0;
+static Note* g_denden_note = NULL;
 
 // 連打・風船を1打。処理したら true
 static bool roll_hit(Note& n, int color) {
@@ -1563,6 +1564,11 @@ static bool roll_hit(Note& n, int color) {
 		return true;
 	}
 	if (is_balloon(n.type)) {
+
+		if (g_denden_note != &n) {
+			g_denden_note = &n;
+			DorK = 0;
+		}
 		if (n.type != NOTE_DENDEN && color == 1) balloon_hit(n);	// 風船はドンのみ
 		else if (n.type == NOTE_DENDEN && (color == DorK || (color != 0 && DorK == 0))) {
 			balloon_hit(n);
@@ -1685,7 +1691,7 @@ static void on_hit(int color, double t) {
 	// H 音符の時刻 叩いた時刻のずれ(+ は遅い)
 	if (n && is_hit_note(n->type) && sync_log_fp()) fprintf(sync_log_fp(), "H %.4f %+.4f\n", n->time, t - n->time);
 #endif
-	if (n == NULL || (color == 2 && is_balloon(n->type))) {
+	if (n == NULL || (color == 2 && n->type != NOTE_DENDEN && is_balloon(n->type))) {
 		if (spm(SPECIAL_TIGHT)) {	// タイト: 叩く音符の無い所を叩くと不可(OpenTaiko と同じ)
 			g_score_big = false;
 			g_judge_face_big = false;
