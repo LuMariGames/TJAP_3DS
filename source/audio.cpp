@@ -374,7 +374,7 @@ static u32 dec_read(Decoder& d, int16_t* dst, u32 frames) {
 		char* p = (char*)dst;
 		while (pos < want) {
 			size_t chunk = want - pos;
-			if (chunk > 4096) chunk = 4096;
+			if (chunk > 8192) chunk = 8192;
 			long r = ov_read(&d.vf, p + pos, (int)chunk, &section);
 			if (r == 0) break;
 			if (r < 0) {		// 壊れたページ等は読み飛ばす
@@ -756,7 +756,7 @@ static void music_thread(void*) {
 				int active = 0;
 				for (int k = 0; k < MUSIC_NBUF; k++)
 					if (m.wb[k].status == NDSP_WBUF_QUEUED || m.wb[k].status == NDSP_WBUF_PLAYING) active++;
-				svcSleepThread((active >= 2 ? 8 : 1) * 1000 * 1000LL);
+				svcSleepThread((active > 2 ? 8 : 1) * 1000 * 1000LL);
 				continue;
 			}
 		}
